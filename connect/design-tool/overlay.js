@@ -66,13 +66,26 @@ root.innerHTML = `
   .token label { width: 96px; flex: none; font: 11px ui-monospace, monospace; color: #AFAFAF; }
   .empty { color: #777; text-align: center; padding: 30px 10px; line-height: 1.6; }
   button.primary kbd { background: #0b1a0222; border-color: #0b1a0233; color: #0b1a02; }
-  .nav { display: flex; gap: 6px; align-items: center; position: sticky; top: -10px; margin: -10px -10px 0; padding: 10px; background: #131F24; border-bottom: 1px solid #37464F; }
+  .nav { display: flex; gap: 6px; align-items: center; position: sticky; z-index: 1; top: -10px; margin: -10px -10px 0; padding: 10px; background: #131F24; border-bottom: 1px solid #37464F; }
   .nav .cur { flex: 1; text-align: center; font-weight: 700; color: #fff; }
   .nav .cur small { display: block; font-weight: 500; color: #8FA3AD; font-size: 10px; margin-top: 2px; }
-  .screens { display: flex; flex-direction: column; gap: 2px; }
-  .screens button { text-align: left; background: transparent; border-color: transparent; padding: 7px 8px; font-weight: 500; }
-  .screens button.current { background: #1CB0F622; border-color: #1CB0F6; color: #fff; }
-  .screens h4 { margin: 10px 0 2px; }
+  .screens-pane { display: flex; flex-direction: column; gap: 12px; }
+  .screens-pane[hidden] { display: none; }
+  .screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+  .screens h4 { grid-column: 1 / -1; margin: 6px 0 -4px; }
+  .screens button { display: flex; flex-direction: column; gap: 6px; text-align: left; background: transparent; border-color: transparent; padding: 0; font-weight: 500; line-height: 1.3; }
+  .screens button:not(:disabled):hover { background: transparent; }
+  .thumb { position: relative; width: 100%; aspect-ratio: 390 / 844; border-radius: 12px; overflow: hidden; background: #0B1114; outline: 1px solid #37464F; }
+  .thumb iframe { position: absolute; top: 0; left: 0; width: 1200px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; }
+  .thumb.ready iframe { opacity: 1; transition: opacity .2s cubic-bezier(.215, .61, .355, 1); }
+  .screens .label { padding: 0 2px; color: #AFAFAF; font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .screens button.current .thumb { outline: 2px solid #1CB0F6; }
+  .screens button.current .label { color: #fff; font-weight: 700; }
+  @media (hover: hover) and (pointer: fine) {
+    .thumb { transition: outline-color .2s ease; }
+    .screens button:hover .thumb { outline-color: #8FA3AD; }
+    .screens button.current:hover .thumb { outline-color: #1CB0F6; }
+  }
   kbd { font: 10px ui-monospace, monospace; background: #202F36; border: 1px solid #37464F; border-radius: 4px; padding: 1px 4px; }
 </style>
 <div class="hl" hidden><span class="tag"></span></div>
@@ -271,7 +284,9 @@ function cssRulesFor(el) {
 // ---------------------------------------------------------------- rendering
 function render() {
   root.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-  body.replaceChildren();
+  // The screens pane stays in the DOM (hidden on other tabs) so its thumbnail iframes don't reload.
+  for (const n of [...body.children]) if (n !== screensPane) n.remove();
+  screensPane.hidden = state.tab !== 'screens';
   if (state.tab === 'screens') renderScreens();
   if (state.tab === 'element') renderElement();
   if (state.tab === 'tokens') renderTokens();
@@ -472,23 +487,77 @@ function stepScreen(dir) {
   if (n) goScreen(state.screen < 0 ? 0 : (state.screen + dir + n) % n);
 }
 
+// Each card holds a live, scaled-down copy of the app opened on that screen (see preview.js).
+// Cards are only ever inserted or removed, never moved, because moving an iframe reloads it.
+const screenKey = item => `${item.group}/${item.name}`;
+const screenCards = new Map();
+const screenHeads = new Map();
+const nav = { cur: h('div', { class: 'cur' }) };
+const screensGrid = h('div', { class: 'screens' });
+const screensEmpty = h('div', { class: 'empty' }, 'No screen map found. Is App.jsx running in dev mode?');
+const screensPane = h('div', { class: 'screens-pane', hidden: true },
+  h('div', { class: 'nav' },
+    h('button', { title: 'Previous screen ([)', onclick: () => stepScreen(-1) }, '←'),
+    nav.cur,
+    h('button', { title: 'Next screen (])', onclick: () => stepScreen(1) }, '→'),
+  ),
+  screensGrid,
+  h('div', { class: 'hint' }, 'Screens use sample data and stop any timers, so they stay put. Thumbnails update as you save. Pick an element on any screen to edit it.'),
+);
+body.append(screensPane);
+
+function screenCard(item) {
+  const key = screenKey(item);
+  const src = `${location.pathname}?design-preview&group=${encodeURIComponent(item.group)}&screen=${encodeURIComponent(item.name)}`;
+  const frame = h('iframe', { src, loading: 'lazy', tabIndex: -1, title: `${item.name} preview` });
+  frame.setAttribute('aria-hidden', 'true');
+  const thumb = h('div', { class: 'thumb' }, frame);
+  let rect = null;
+  const fit = () => {
+    if (!rect || !thumb.clientWidth) return;
+    const s = thumb.clientWidth / rect.width;
+    frame.style.transform = `scale(${s}) translate(${-rect.left}px, ${-rect.top}px)`;
+  };
+  new ResizeObserver(fit).observe(thumb);
+  frame.addEventListener('design-preview-ready', e => {
+    rect = e.detail.rect;
+    fit();
+    thumb.classList.toggle('ready', Boolean(rect));
+    if (e.detail.duosNames && !state.duosNames) { state.duosNames = e.detail.duosNames; renderScreens(); }
+  });
+  const label = h('span', { class: 'label' });
+  const card = h('button', { onclick: () => goScreen(screenList().findIndex(s => screenKey(s) === key)) }, thumb, label);
+  card.label = label;
+  return card;
+}
+
 function renderScreens() {
   const list = screenList();
-  if (!list.length) { body.append(h('div', { class: 'empty' }, 'No screen map found. Is App.jsx running in dev mode?')); return; }
-  const cur = list[state.screen];
-  body.append(h('div', { class: 'nav' },
-    h('button', { title: 'Previous screen ([)', onclick: () => stepScreen(-1) }, '←'),
-    h('div', { class: 'cur' }, cur ? cur.name : 'Pick a screen', h('small', {}, cur ? `${cur.group} · ${state.screen + 1}/${list.length}` : `${list.length} screens · [ and ] to step`)),
-    h('button', { title: 'Next screen (])', onclick: () => stepScreen(1) }, '→'),
-  ));
-  const wrap = h('div', { class: 'screens' });
-  let group;
+  screensEmpty.remove();
+  if (!list.length) { screensPane.append(screensEmpty); }
+  const keep = new Set();
+  let prev = null;
+  const put = (node) => {
+    if (node.parentNode !== screensGrid) screensGrid.insertBefore(node, prev ? prev.nextSibling : screensGrid.firstChild);
+    prev = node;
+  };
   list.forEach((item, i) => {
-    if (item.group !== group) { group = item.group; wrap.append(h('h4', {}, group)); }
-    wrap.append(h('button', { class: i === state.screen ? 'current' : '', onclick: () => goScreen(i) },
-      item.frame && !state.duosNames ? 'Open Duos…' : item.name));
+    if (!screenHeads.has(item.group)) screenHeads.set(item.group, h('h4', {}, item.group));
+    const head = screenHeads.get(item.group);
+    if (!keep.has(head)) { keep.add(head); put(head); }
+    const key = screenKey(item);
+    if (!screenCards.has(key)) screenCards.set(key, screenCard(item));
+    const card = screenCards.get(key);
+    keep.add(card);
+    put(card);
+    card.classList.toggle('current', i === state.screen);
+    card.label.textContent = item.frame && !state.duosNames ? 'Duos' : item.name;
+    card.title = `${item.group} · ${item.name}`;
   });
-  body.append(wrap, h('div', { class: 'hint' }, 'Screens use sample data and stop any timers, so they stay put. Pick an element on any screen to edit it.'));
+  for (const n of [...screensGrid.children]) if (!keep.has(n)) n.remove();
+  const cur = list[state.screen];
+  nav.cur.replaceChildren(cur ? cur.name : 'Pick a screen', h('small', {}, cur ? `${cur.group} · ${state.screen + 1}/${list.length}` : `${list.length} screens · [ and ] to step`));
+  if (cur && state.tab === 'screens') screenCards.get(screenKey(cur))?.scrollIntoView({ block: 'nearest' });
 }
 
 async function renderTokens() {

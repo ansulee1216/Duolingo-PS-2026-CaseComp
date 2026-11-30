@@ -18,8 +18,8 @@ const publicDir = path.join(repoDir, 'public');
 const BACKEND_PORT = Number(process.env.DESIGN_BACKEND_PORT ?? 3001);
 
 const proxied = [
-  '/character-chat', '/style.css', '/connect-chat.css', '/app.js', '/voice.js', '/lily.png', '/zari.png',
-  '/avatar-0.svg', '/avatar-1.svg', '/avatar-2.svg',
+  '/character-chat', '/style.css', '/connect-chat.css', '/app.js', '/voice.js', '/tts.js', '/tts', '/lily.png', '/zari.png',
+  '/avatars',
   '/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2',
   '/join', '/poll', '/leave', '/signal', '/repeat', '/ready',
 ];
@@ -315,7 +315,9 @@ export default function designTool() {
       });
     },
     transformIndexHtml() {
-      return [{ tag: 'script', attrs: { type: 'module', src: '/design-tool/overlay.js' }, injectTo: 'body' }];
+      // Screen thumbnails load the app with ?design-preview; those get the silent preview script instead of the overlay.
+      const entry = `import(new URLSearchParams(location.search).has('design-preview') ? '/design-tool/preview.js' : '/design-tool/overlay.js');`;
+      return [{ tag: 'script', attrs: { type: 'module' }, children: entry, injectTo: 'body' }];
     },
   };
 }

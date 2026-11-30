@@ -22,6 +22,16 @@ For automatic server restarts while editing, use the following command. Run `npm
 npm.cmd run dev
 ```
 
+## Neural voices (optional)
+
+Spoken lines use Deepgram's Flux TTS neural voices when the server has a Deepgram API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
+
+```powershell
+$env:DEEPGRAM_API_KEY='...'
+```
+
+The key stays on the server: browsers request `/tts`, which picks the voice and caches repeated lines in memory. Lily speaks as Sienna and the Duos demo partner as Cole. Both are English-only, so in Spanish, Japanese and Mandarin they use a native voice of the same gender instead. Other speakers get a voice by pitch (Bright, Warm, Deep, room participants). The voice table is `ttsVoices` in `server.js`. Mandarin voices are in Deepgram's Early Access. [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices)
+
 ## Design tool (local only)
 
 `npm.cmd run design` starts the Vite dev server with an in-page design editor at [http://localhost:5173](http://localhost:5173). It also starts the Duos server on port 3001 behind it, so **Duos** works there too.
