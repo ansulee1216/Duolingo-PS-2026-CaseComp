@@ -3032,31 +3032,62 @@ export default function App() {
     </header>
   );
 
+  const NavIcon = {
+    learn: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 14.5h20V27a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill={C.bee} />
+        <path d="M6 14.5h20v3H6z" fill={C.beeDark} />
+        <rect x="12.5" y="18.5" width="7" height="10.5" rx="1.5" fill="#B66E28" />
+        <path d="M14.2 3.6a2.6 2.6 0 0 1 3.6 0l11 10.2c1 .9.3 2.6-1 2.6H4.2c-1.3 0-2-1.7-1-2.6z" fill={C.cardinal} />
+        <path d="M3.4 15.3c.2.7.8 1.1 1.5 1.1h22.2c.7 0 1.3-.4 1.5-1.1z" fill={C.cardinalDark} />
+        <circle cx="16" cy="10.4" r="2.1" fill="#fff" />
+      </svg>
+    ),
+    connect: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M12 6h14a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-1v4.2c0 .8-.9 1.2-1.5.7L18.6 21H12a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z" fill={C.macaw} />
+        <path d="M6 11h11a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.4l-4.3 3.7c-.6.5-1.5.1-1.5-.7V25H6a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4z" fill={C.feather} stroke="#fff" strokeWidth="1.6" />
+        <circle cx="7.4" cy="18" r="1.6" fill="#fff" />
+        <circle cx="11.5" cy="18" r="1.6" fill="#fff" />
+        <circle cx="15.6" cy="18" r="1.6" fill="#fff" />
+      </svg>
+    ),
+    profile: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4.5 29c0-6.4 5.1-10.5 11.5-10.5S27.5 22.6 27.5 29z" fill={C.beetle} />
+        <path d="M4.5 29c.2-1.3.6-2.5 1.2-3.6h20.6c.6 1.1 1 2.3 1.2 3.6z" fill={C.beetleDark} />
+        <circle cx="16" cy="11" r="7.5" fill="#FFD4A8" />
+        <path d="M8.5 10.4C8.7 6.2 12 3.5 16 3.5s7.3 2.7 7.5 6.9c-2.6.3-5.6-.8-7.5-2.9-1.9 2.1-4.9 3.2-7.5 2.9z" fill="#6B3E1F" />
+        <circle cx="13.3" cy="12.2" r="1.1" fill={C.eel} />
+        <circle cx="18.7" cy="12.2" r="1.1" fill={C.eel} />
+      </svg>
+    )
+  };
+
   const NavBar = () => {
     const items = [
-      { id: 'learn', icon: Home, label: 'Learn' },
-      { id: 'connect', icon: Users, label: 'Duo Talk', dot: true },
-      { id: 'profile', icon: User, label: 'Profile' }
+      { id: 'learn', label: 'Learn' },
+      { id: 'connect', label: 'Duo Talk', dot: true },
+      { id: 'profile', label: 'Profile' }
     ];
     return (
-      <nav className="px-3 pt-2 pb-7 border-t-2 bg-white flex items-center justify-around shrink-0" style={{ borderColor: C.swan }}>
-        {items.map(({ id, icon: Icon, label, dot }) => {
+      <nav className="px-4 pt-2.5 pb-7 border-t-2 bg-white flex items-center justify-around shrink-0" style={{ borderColor: C.swan }}>
+        {items.map(({ id, label, dot }) => {
           const active = tab === id || (id === 'connect' && tab === 'safety');
           return (
             <button
               key={id}
               onClick={() => goTab(id)}
               aria-label={label}
-              className="relative w-[64px] h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 border-2 transition-colors duration-200"
+              aria-current={active ? 'page' : undefined}
+              className="relative w-[52px] h-[48px] rounded-xl flex items-center justify-center border-2 transition-colors duration-200"
               style={{
                 background: active ? C.iguana : 'transparent',
-                borderColor: active ? C.blueJay : 'transparent',
-                color: active ? C.macaw : C.hare
+                borderColor: active ? C.blueJay : 'transparent'
               }}
             >
-              <Icon className="w-6 h-6" strokeWidth={2.5} />
-              <span className="text-[10px] font-black uppercase tracking-wide">{label}</span>
-              {dot && !active && <span className="absolute top-1 right-3 w-2.5 h-2.5 rounded-full border-2 border-white" style={{ background: C.cardinal }} />}
+              {NavIcon[id]}
+              {dot && !active && <span className="absolute top-1 right-1.5 w-3 h-3 rounded-full border-2 border-white" style={{ background: C.cardinal }} />}
             </button>
           );
         })}
