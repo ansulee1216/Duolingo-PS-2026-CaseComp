@@ -10,6 +10,14 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" x2="2" y1="2" y2="22"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol>
+  </svg>
   <header class="masthead">
     <button id="connect-back" type="button" aria-label="Back to Duo Talk" hidden>
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -18,26 +26,34 @@
   </header>
   <main>
     <section id="lobby">
-      <div class="intro">
-        <h1>Choose who you’ll be</h1>
-        <p>A 3-minute voice call in Mandarin with another learner. Your partner sees and hears whoever you pick.</p>
+      <div class="scene" aria-hidden="true">
+        <span class="scene-art scene-self"><img id="scene-self" src="/avatars/avatar-2.webp" alt=""></span>
+        <span class="scene-art scene-partner">?</span>
       </div>
-      <div class="characters picker" role="group" aria-label="Who you’ll be">
-        <div class="own-row">
-          <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
-            <span class="own-art"><img id="own-art" src="/avatars/avatar-2.webp" alt=""></span>
-            <span class="character-info"><strong>Your avatar</strong><small id="own-voice">Warm synthetic voice</small></span>
-          </button>
+      <div class="intro">
+        <h1>Make plans for Saturday</h1>
+        <ul class="facts"><li>3 min</li><li>Mandarin</li><li>Voice only</li></ul>
+        <p>You each get one detail the other doesn’t know.</p>
+      </div>
+      <div class="call-as">
+        <div class="call-as-head">
+          <span id="call-as-label">Call as</span>
           <button class="own-edit" id="own-edit" type="button" aria-label="Edit your avatar and voice" hidden>Edit</button>
         </div>
-        <button class="character lily" type="button" data-character="Lily" aria-pressed="false">
-          <img src="/lily.png" alt="">
-          <span class="character-info"><strong>Lily</strong><small>Low, dry voice</small></span>
-        </button>
-        <button class="character zari" type="button" data-character="Zari" aria-pressed="false">
-          <img src="/zari.png" alt="">
-          <span class="character-info"><strong>Zari</strong><small>High, bright voice</small></span>
-        </button>
+        <div class="characters picker" role="group" aria-labelledby="call-as-label">
+          <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
+            <span class="art own-art"><img id="own-art" src="/avatars/avatar-2.webp" alt=""></span>
+            <span class="character-info"><strong>You</strong><small id="own-voice">Warm voice</small></span>
+          </button>
+          <button class="character lily" type="button" data-character="Lily" aria-pressed="false">
+            <span class="art"><img src="/lily.png" alt=""></span>
+            <span class="character-info"><strong>Lily</strong><small>Low voice</small></span>
+          </button>
+          <button class="character zari" type="button" data-character="Zari" aria-pressed="false">
+            <span class="art"><img src="/zari.png" alt=""></span>
+            <span class="character-info"><strong>Zari</strong><small>High voice</small></span>
+          </button>
+        </div>
       </div>
       <p id="queue" class="queue" role="status"></p>
       <div class="actions">
@@ -45,49 +61,78 @@
         <button class="secondary" id="cancel" hidden>Cancel</button>
       </div>
     </section>
+
     <section id="call" hidden>
-      <div class="session-head"><h2>Make weekend plans</h2><div id="timer" role="timer" aria-label="Time remaining">3:00</div></div>
-      <p id="connection" class="status" role="status"></p>
-      <button id="hear" class="secondary wide" hidden>Hear your partner</button>
-      <div class="characters call-characters">
-        <div class="avatar" id="self"></div>
-        <div class="avatar" id="partner"></div>
+      <div class="stage-wrap">
+        <div class="stage" id="partner"><img alt=""></div>
+        <div class="hud">
+          <div class="pill timer-pill">
+            <span class="rec" aria-hidden="true"></span>
+            <span id="timer" role="timer" aria-label="Time remaining">3:00</span>
+            <span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="namecard"><strong id="partner-name">Learner</strong><small id="partner-meta">Mandarin</small></div>
+          <p id="connection" class="pill status" role="status"></p>
+          <p id="reaction" class="pill reaction" role="status"></p>
+        </div>
+        <button id="hear" class="primary hear" hidden>Turn on sound</button>
+        <div class="pip" id="self">
+          <img alt="">
+          <span class="pip-label"><svg class="pip-muted" aria-hidden="true"><use href="#i-mic-off"/></svg><span id="self-label">Warm</span></span>
+        </div>
       </div>
-      <article class="panel role">
-        <h3>Your role</h3>
-        <p id="role"></p>
-        <small>Agree on a time and place in Mandarin. Your partner has a different role.</small>
-      </article>
-      <div class="tools">
-        <button class="secondary" id="help" aria-expanded="false" aria-controls="hints">Help me say it</button>
-        <button class="secondary" id="repeat" disabled>Ask to repeat</button>
-      </div>
-      <div class="panel phrases" id="hints" hidden>
-        <div><strong lang="zh-Hans">七点半可以吗？</strong><span>Qī diǎn bàn kěyǐ ma?</span><small>Does seven thirty work?</small></div>
-        <div><strong lang="zh-Hans">我们去哪儿？</strong><span>Wǒmen qù nǎr?</span><small>Where should we go?</small></div>
-        <div><strong lang="zh-Hans">要不我们去夜市？</strong><span>Yàobù wǒmen qù yèshì?</span><small>How about we go to the night market?</small></div>
-      </div>
-      <p id="reaction" class="reaction" role="status"></p>
-      <div class="tools call-controls">
-        <button class="secondary" id="mute" aria-pressed="false">Mute mic</button>
-        <button class="danger" id="leave">Leave call</button>
+      <div class="call-panel">
+        <h2 class="goal">Agree on a time and place</h2>
+        <div class="secret">
+          <svg aria-hidden="true"><use href="#i-lock"/></svg>
+          <p><span class="secret-label">Only you know:</span> <span id="role"></span></p>
+        </div>
+        <div class="phrases-head">
+          <span id="phrases-label">Phrases</span>
+          <button id="help" type="button" aria-expanded="true" aria-controls="hints">Hide</button>
+        </div>
+        <div class="phrases" id="hints" role="list" aria-labelledby="phrases-label"></div>
+        <div class="dock call-controls">
+          <button class="secondary icon" id="mute" type="button" aria-pressed="false" aria-label="Mute">
+            <svg class="when-on" aria-hidden="true"><use href="#i-mic"/></svg><svg class="when-off" aria-hidden="true"><use href="#i-mic-off"/></svg>
+          </button>
+          <button class="secondary repeat" id="repeat" type="button" disabled><span lang="zh-Hans">再说一遍？</span><small>Say that again?</small></button>
+          <button class="danger icon" id="leave" type="button" aria-label="End call"><svg aria-hidden="true"><use href="#i-end"/></svg></button>
+        </div>
       </div>
     </section>
+
     <section id="recap" hidden>
       <div class="recap-hero">
-        <div class="recap-avatar" id="recap-avatar"><img src="/lily.png" alt=""></div>
-        <h2>Chat complete!</h2>
+        <div class="recap-pair">
+          <div class="recap-avatar" id="recap-avatar"><img src="/lily.png" alt=""></div>
+          <div class="recap-avatar" id="recap-partner"><img src="/zari.png" alt=""></div>
+        </div>
+        <h2>Call complete</h2>
         <p id="recap-message" role="status"></p>
       </div>
       <div class="stat-tile" id="xp"><span>Total XP</span><strong>15</strong></div>
-      <article class="panel phrases keep">
-        <h3>Phrase to keep</h3>
-        <div><strong lang="zh-Hans">行啊</strong><span>Xíng a</span><small>Sure!</small></div>
-        <button id="save" class="secondary" aria-pressed="false">Save phrase</button>
+      <article class="panel outcome" id="outcome">
+        <h3>Did you agree on a plan?</h3>
+        <div class="choice">
+          <button class="secondary" type="button" data-outcome="yes" aria-pressed="false">Yes</button>
+          <button class="secondary" type="button" data-outcome="no" aria-pressed="false">Not quite</button>
+        </div>
       </article>
+      <article class="panel phrases keep" id="keep">
+        <h3>Phrases from this call</h3>
+        <div id="keep-list"></div>
+        <button id="save" class="secondary" type="button" aria-pressed="false">Save phrases</button>
+      </article>
+      <div class="rate" id="rate">
+        <span class="rate-who"><img id="rate-art" src="/zari.png" alt=""><strong id="rate-name">Learner</strong></span>
+        <button class="rate-btn" type="button" data-rate="up" aria-pressed="false" aria-label="Good call"><svg aria-hidden="true"><use href="#i-up"/></svg></button>
+        <button class="rate-btn down" type="button" data-rate="down" aria-pressed="false" aria-label="Bad call"><svg aria-hidden="true"><use href="#i-up"/></svg></button>
+        <button class="report" id="report" type="button"><svg aria-hidden="true"><use href="#i-flag"/></svg><span>Report</span></button>
+      </div>
       <div class="actions">
-        <button id="again" class="primary">Find another partner</button>
-        <button id="change" class="secondary">Change character</button>
+        <button id="again" class="primary">Call someone new</button>
+        <button id="change" class="secondary">Done</button>
       </div>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
