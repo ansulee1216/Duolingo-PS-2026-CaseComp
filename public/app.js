@@ -33,6 +33,22 @@ const ROLES = [
 ];
 const GOODBYE = ['我得走了，周六见！', 'Wǒ děi zǒu le, zhōuliù jiàn!', 'I have to go. See you Saturday!'];
 const WRAP_UP_SECONDS = 30;
+// Demo mode: a scripted partner, so Duos can be shown on one device with no mic or second learner.
+// You play role 0 (home by 8), the partner plays role 1 (knows a night market, free after 7).
+const DEMO_SECONDS = 70;
+const DEMO_SCRIPT = [
+  ['partner', '你好！周六你有空吗？', 'Hi! Are you free on Saturday?'],
+  ['you', '有空！我们去哪儿？', 'I am! Where should we go?'],
+  ['partner', '我知道一个很好的夜市。', 'I know a great night market.'],
+  ['you', '太好了！几点去？', 'Great! What time?'],
+  ['partner', '我七点以后才有空。', 'I’m only free after 7.'],
+  ['you', '我八点以前得回家。', 'I have to be home by 8.'],
+  ['repeat'],
+  ['partner', '哦，那我们七点见吧？', 'Oh, then let’s meet at 7?'],
+  ['you', '好！七点在夜市见。', 'OK! See you at the night market at 7.'],
+  ['partner', '我得走了，周六见！', 'I have to go. See you Saturday!'],
+  ['you', '周六见！', 'See you Saturday!'],
+];
 
 let ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
 let own = 'avatar:' + preset;
@@ -119,6 +135,8 @@ function release(s) {
   clearTimeout(s.connectedTimer);
   clearInterval(s.clock);
   clearInterval(s.health);
+  s.timers?.forEach(clearTimeout);
+  if (s.demo) window.speechSynthesis?.cancel();
   cancelAnimationFrame(s.animation);
   s.processed?.getTracks().forEach(track => track.stop());
   s.raw?.getTracks().forEach(track => track.stop());
@@ -134,6 +152,7 @@ function end(s, reason, reward = false, notify = true) {
   release(s);
   if (notify && s.id) request('/leave', { id: s.id, reason }).catch(() => {});
   notice('');
+  $('caption').hidden = true;
   const partner = s.partner;
   const talked = Boolean(s.endsAt);
   $('xp').hidden = !reward;
@@ -234,10 +253,10 @@ async function prepare(s) {
     }
   }, 500);
 }
-async function match(s, event) {
-  s.partner = event.partner;
-  s.role = event.role;
-  setupCall(event.role, event.partner);
+function enterCall(s, role, partner) {
+  s.partner = partner;
+  s.role = role;
+  setupCall(role, partner);
   show('call');
   $('call').dataset.connection = 'connecting';
   $('timer').textContent = '3:00';
@@ -250,6 +269,10 @@ async function match(s, event) {
   $('hear').hidden = true;
   $('mute').setAttribute('aria-label', 'Mute');
   $('mute').setAttribute('aria-pressed', 'false');
+  $('caption').hidden = true;
+}
+async function match(s, event) {
+  enterCall(s, event.role, event.partner);
   s.pc = new RTCPeerConnection({ iceServers: event.iceServers });
   s.candidates = [];
   s.processed.getTracks().forEach(track => s.pc.addTrack(track, s.processed));
@@ -398,9 +421,106 @@ async function find() {
     resetLobby();
   }
 }
+// Resolves after ms unless the session ends first (release clears s.timers).
+function wait(s, ms) {
+  return new Promise(resolve => s.timers.push(setTimeout(resolve, ms)));
+}
+function caption(who, zh, english) {
+  const card = document.createElement('div');
+  card.innerHTML = '<span class="caption-who"></span><strong lang="zh-Hans"></strong><small></small>';
+  card.querySelector('.caption-who').textContent = who === 'you' ? 'You' : partnerCalled(session.partner);
+  card.querySelector('strong').textContent = zh;
+  card.querySelector('small').textContent = english;
+  $('caption').replaceChildren(card);
+  $('caption').hidden = false;
+}
+// Speaks one scripted line in Mandarin, lighting up whoever is talking.
+// Without a Chinese voice it still shows the caption for a reading-length pause.
+function say(s, who, zh, english) {
+  return new Promise(resolve => {
+    const el = $(who === 'you' ? 'self' : 'partner');
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.classList.remove('speaking');
+      resolve();
+    };
+    const started = Date.now();
+    const minimum = Math.max(1800, [...zh].length * 280);
+    const settle = () => s.timers.push(setTimeout(finish, Math.max(0, minimum - (Date.now() - started))));
+    s.timers.push(setTimeout(finish, minimum + 10000));
+    el.classList.toggle('speaking', !(who === 'you' && s.muted));
+    caption(who, zh, english);
+    const synth = window.speechSynthesis;
+    if (!synth || (who === 'you' && s.muted)) return settle();
+    const voices = synth.getVoices();
+    const line = new SpeechSynthesisUtterance(zh);
+    line.lang = 'zh-CN';
+    line.voice = voices.find(v => /^zh[-_]CN/i.test(v.lang)) ?? voices.find(v => /^zh/i.test(v.lang)) ?? null;
+    line.rate = .85;
+    line.pitch = who === 'you' ? ownVoice.ratio : (ownVoice.ratio > 1.15 ? .8 : 1.3);
+    line.onend = line.onerror = settle;
+    synth.speak(line);
+  });
+}
+async function runScript(s) {
+  let lastYou;
+  let lastPartner;
+  await wait(s, 900);
+  for (const [who, zh, english] of DEMO_SCRIPT) {
+    if (!active(s)) return;
+    if (who === 'repeat') {
+      notice(`${partnerCalled(s.partner)} wants you to repeat that`, 'warn', 3000);
+      await wait(s, 1600);
+      await say(s, 'you', ...lastYou);
+    } else {
+      await say(s, who, zh, english);
+      if (who === 'you') lastYou = [zh, english];
+      else lastPartner = [zh, english];
+    }
+    // "Say that again?" from you makes the partner repeat their last line.
+    if (s.askedRepeat && lastPartner) {
+      s.askedRepeat = false;
+      await wait(s, 500);
+      await say(s, 'partner', ...lastPartner);
+    }
+    await wait(s, 700);
+  }
+  await wait(s, 1200);
+  end(s, 'time', true);
+}
+async function demo() {
+  if (session && active(session)) return;
+  error();
+  show('lobby');
+  const s = { stopped: false, muted: false, demo: true, timers: [] };
+  session = s;
+  lastWasDemo = true;
+  // Unlock speech (and start loading voices) inside the click, before any awaited delay.
+  window.speechSynthesis?.cancel();
+  window.speechSynthesis?.getVoices();
+  window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+  $('find').hidden = true;
+  $('demo').hidden = true;
+  $('cancel').hidden = false;
+  $('own-edit').disabled = true;
+  $('queue').textContent = 'Finding a partner…';
+  $('lobby').classList.add('searching');
+  await wait(s, 1800);
+  enterCall(s, 0, 'avatar:' + (preset === '5' ? '0' : '5'));
+  await wait(s, 1000);
+  $('call').dataset.connection = 'connected';
+  $('connection').textContent = 'Connected';
+  s.timers.push(setTimeout(() => { if (active(s)) $('connection').textContent = ''; }, 1500));
+  event(s, { type: 'start', endsAt: Date.now() + DEMO_SECONDS * 1000 }, 0);
+  runScript(s);
+}
+let lastWasDemo = false;
 function resetLobby() {
   $('find').disabled = false;
   $('find').hidden = false;
+  $('demo').hidden = false;
   $('find').textContent = 'Find a partner';
   $('cancel').hidden = true;
   $('queue').textContent = '';
@@ -416,9 +536,10 @@ function showIdentity() {
 }
 showIdentity();
 document.documentElement.dataset.screen = 'lobby';
-$('find').onclick = find;
+$('find').onclick = () => { lastWasDemo = false; find(); };
+$('demo').onclick = demo;
 $('hear').onclick = () => playPartner(session);
-$('again').onclick = () => { resetLobby(); find(); };
+$('again').onclick = () => { resetLobby(); lastWasDemo ? demo() : find(); };
 $('change').onclick = () => { resetLobby(); error(); show('lobby'); };
 $('cancel').onclick = () => {
   const s = session;
@@ -430,7 +551,7 @@ $('leave').onclick = () => end(session, 'left', Boolean(session.endsAt));
 $('mute').onclick = () => {
   const s = session;
   s.muted = !s.muted;
-  s.processed.getTracks().forEach(track => { track.enabled = !s.muted; });
+  s.processed?.getTracks().forEach(track => { track.enabled = !s.muted; });
   $('mute').setAttribute('aria-label', s.muted ? 'Unmute' : 'Mute');
   $('mute').setAttribute('aria-pressed', String(s.muted));
   $('self').classList.toggle('muted', s.muted);
@@ -442,6 +563,11 @@ $('help').onclick = () => {
 };
 $('repeat').onclick = async () => {
   const s = session;
+  if (s.demo) {
+    s.askedRepeat = true;
+    notice('Sent', 'info', 1500);
+    return;
+  }
   try {
     await request('/repeat', { id: s.id });
     if (active(s)) notice('Sent', 'info', 1500);

@@ -171,6 +171,15 @@ html[data-screen=call] main { max-width: none; padding: 0; overflow: hidden; }
 .reaction { animation: enter 220ms var(--ease-out) both; }
 .reaction[data-tone=info] { border-color: transparent; background: var(--eel); color: #fff; }
 .reaction[data-tone=warn] { border-color: #FFE08A; background: #FFF4CC; color: #8A6400; }
+/* Demo mode: what the scripted speaker just said, above the panel and clear of the self view */
+.caption { position: absolute; left: 16px; right: 116px; bottom: 16px; pointer-events: none; }
+.caption > div {
+  padding: 10px 14px; border: 2px solid rgba(0, 0, 0, .06); border-radius: 16px; background: rgba(255, 255, 255, .95);
+  animation: enter 220ms var(--ease-out) both;
+}
+.caption-who { display: block; color: var(--wolf); font-size: 11px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.caption strong { display: block; color: var(--eel); font-size: 18px; font-weight: 900; line-height: 1.3; }
+.caption small { display: block; }
 .hear { position: absolute; left: 24px; right: 24px; top: 50%; margin-top: -25px; }
 
 .pip {
@@ -300,7 +309,7 @@ html[data-screen=lobby] .error { order: -1; }
   .recap-avatar { width: 76px; height: 84px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  section, .reaction, .error { animation-name: fade; }
+  section, .reaction, .error, .caption > div { animation-name: fade; }
   @keyframes fade { from { opacity: 0; } }
   .stage.speaking img, .searching .scene-partner { animation: none; }
   .stage-wrap:has(.stage.speaking) .wave i { animation: none; transform: scaleY(.7); }
