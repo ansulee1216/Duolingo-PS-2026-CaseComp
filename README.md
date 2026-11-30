@@ -24,13 +24,13 @@ npm.cmd run dev
 
 ## Neural voices (optional)
 
-Spoken lines use OpenAI's `gpt-4o-mini-tts` neural voices when the server has an API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
+Spoken lines use Google's Gemini 3.8 Flash TTS neural voices when the server has a Gemini API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
 
 ```powershell
-$env:OPENAI_API_KEY='sk-...'
+$env:GEMINI_API_KEY='...'
 ```
 
-The key stays on the server: browsers request `/tts`, which picks a voice from each speaker's pitch (Bright, Warm, Deep, Lily, room participants) and caches repeated lines in memory. Set `OPENAI_TTS_MODEL` to use a different OpenAI speech model. [OpenAI text to speech](https://platform.openai.com/docs/guides/text-to-speech)
+The key stays on the server: browsers request `/tts`, which picks a Gemini voice from each speaker's pitch (Bright, Warm, Deep, Lily, room participants) and caches repeated lines in memory. Set `GEMINI_TTS_MODEL` to use another Gemini speech model, such as `gemini-3.8-flash-lite-tts`. [Gemini speech generation](https://ai.google.dev/gemini-api/docs/speech-generation)
 
 ## Design tool (local only)
 

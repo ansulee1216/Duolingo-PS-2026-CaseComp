@@ -2,7 +2,7 @@ import http from 'node:http';
 import { createHmac, randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-try { process.loadEnvFile(); } catch {} // optional .env (OPENAI_API_KEY, TURN_*, …)
+try { process.loadEnvFile(); } catch {} // optional .env (GEMINI_API_KEY, TURN_*, …)
 
 const clients = new Map();
 const demoPassword = process.env.DUOS_DEMO_PASSWORD;
@@ -72,20 +72,44 @@ const files = {
   '/avatars/avatar-8.webp': ['avatars/avatar-8.webp', 'image/webp'],
   '/avatars/avatar-9.webp': ['avatars/avatar-9.webp', 'image/webp'],
 };
-// Neural text-to-speech through OpenAI. Clients send the line, its language and
-// a pitch; the server picks a voice for that pitch so the key never leaves here.
-const ttsKey = process.env.OPENAI_API_KEY;
-const ttsModel = process.env.OPENAI_TTS_MODEL ?? 'gpt-4o-mini-tts';
-const ttsCache = new Map();
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+// Neural text-to-speech through Gemini 3.8 Flash TTS. Clients send the line, its
+// language and a pitch; the server picks a voice for that pitch so the key never
+// leaves here. The model detects the language from the text itself.
+const ttsKey = process.env.GEMINI_API_KEY;
+const ttsModel = process.env.GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-tts';
+const ttsCache = new Map(); // key -> Promise<Buffer>, so identical requests share one call
 function ttsVoice(pitch, character) {
-  if (character === 'lily') return ['sage', 'Deadpan, dry and a little unimpressed, like a cool teenager, but still clear.'];
-  if (pitch < 0.7) return ['onyx', 'Deep, low and steady.'];
-  if (pitch < 0.9) return ['ash', 'Calm and relaxed, slightly low.'];
-  if (pitch < 1) return ['ballad', 'Gentle and thoughtful.'];
-  if (pitch < 1.15) return ['coral', 'Warm and friendly.'];
-  if (pitch < 1.3) return ['shimmer', 'Light and cheerful.'];
-  return ['nova', 'Bright, upbeat and youthful.'];
+  if (character === 'lily') return ['Kore', 'deadpan, dry and a little unimpressed'];
+  if (pitch < 0.7) return ['Charon', 'calm, low and steady'];
+  if (pitch < 0.9) return ['Umbriel', 'relaxed and easy-going'];
+  if (pitch < 1) return ['Vindemiatrix', 'gentle and thoughtful'];
+  if (pitch < 1.15) return ['Sulafat', 'warm and friendly'];
+  if (pitch < 1.3) return ['Laomedeia', 'upbeat and cheerful'];
+  return ['Zephyr', 'bright and lively'];
+}
+async function synthesize(text, voice, tone) {
+  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'x-goog-api-key': ttsKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: ttsModel,
+      input: [{
+        type: 'user_input',
+        content: [{
+          type: 'text',
+          text,
+          annotations: [{ type: 'speech_metadata', style: `${tone}, speaking clearly to a language learner` }],
+        }],
+      }],
+      response_format: { type: 'audio' }, // complete 24 kHz mono WAV
+      generation_config: { speech_config: [{ voice }] },
+    }),
+  });
+  if (!upstream.ok) throw Error(`${upstream.status} ${(await upstream.text()).slice(0, 300)}`);
+  const result = await upstream.json();
+  const audio = result.steps?.flatMap(step => step.content ?? []).find(item => item.type === 'audio' && item.data);
+  if (!audio) throw Error('response had no audio');
+  return Buffer.from(audio.data, 'base64');
 }
 async function tts(res, params) {
   const text = params.get('text')?.trim() ?? '';
@@ -96,42 +120,21 @@ async function tts(res, params) {
     return json(res, {}, 400);
   }
   const [voice, tone] = ttsVoice(pitch, character);
-  const key = [voice, lang, text].join('\n');
-  const cached = ttsCache.get(key);
-  if (cached) {
-    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': cached.length });
-    return res.end(cached);
+  const key = [voice, tone, text].join('\n');
+  if (!ttsCache.has(key)) {
+    ttsCache.set(key, synthesize(text, voice, tone));
+    if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
   }
-  const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${ttsKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: ttsModel,
-      voice,
-      input: text,
-      response_format: 'mp3',
-      instructions: `Speak ${languageNames.of(lang)} with a native accent. ${tone} ` +
-        'This is a casual conversation with a language learner, so pronounce every word clearly.',
-    }),
-  });
-  if (!upstream.ok || !upstream.body) {
-    console.error('TTS request failed:', upstream.status, (await upstream.text()).slice(0, 300));
+  let wav;
+  try {
+    wav = await ttsCache.get(key);
+  } catch (error) {
+    ttsCache.delete(key);
+    console.error('TTS request failed:', error.message);
     return json(res, {}, 502);
   }
-  res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
-  const parts = [];
-  try {
-    for await (const chunk of upstream.body) {
-      parts.push(chunk);
-      res.write(chunk);
-    }
-  } catch (error) {
-    console.error('TTS stream failed:', error.message);
-    return res.destroy();
-  }
-  res.end();
-  ttsCache.set(key, Buffer.concat(parts));
-  if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
+  res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length });
+  res.end(wav);
 }
 
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);

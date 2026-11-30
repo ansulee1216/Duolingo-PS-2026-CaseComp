@@ -1,5 +1,5 @@
 // Text-to-speech shared by Duo Talk (connect/) and Duos (public/app.js).
-// Lines are spoken by a neural voice streamed from the server's /tts proxy.
+// Lines are spoken by a Gemini neural voice fetched from the server's /tts proxy.
 // When the server has no TTS key, or a line fails to load or play, it falls back
 // to the browser's built-in speechSynthesis so speech never goes missing.
 
