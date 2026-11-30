@@ -1,5 +1,5 @@
 // Text-to-speech shared by Duo Talk (connect/) and Duos (public/app.js).
-// Lines are spoken by a Deepgram neural voice fetched from the server's /tts proxy.
+// Lines are spoken by a Deepgram neural voice streamed from the server's /tts proxy.
 // When the server has no TTS key, or a line fails to load or play, it falls back
 // to the browser's built-in speechSynthesis so speech never goes missing.
 
@@ -38,6 +38,71 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', unlockSpeech, { once: true, capture: true });
 }
 
+// --- Mixed-language lines ------------------------------------------------------
+// With `base` set (e.g. 'en-US'), a line is mostly in `base` with bits of `lang`
+// mixed in: Chinese/Japanese characters, or "quoted" words for Latin-script
+// languages. Each bit is spoken by that language's voice.
+const CJK_RUN = /[　-〿぀-ヿ㐀-鿿豈-﫿＀-￯]+/g;
+const QUOTED = /"[^"]+"|“[^”]+”/g;
+const unquote = (s) =>
+  s.replace(/["“”「」]/g, '').replace(/\s+/g, ' ').trim().replace(/^[.,;:!?…—–-]+\s*/, '');
+const speakable = (s) => /[\p{L}\p{N}]/u.test(s);
+
+function segments(text, { lang, base }) {
+  if (!base) return speakable(text) ? [{ text: unquote(text), lang }] : [];
+  const parts = [];
+  let last = 0;
+  for (const m of text.matchAll(/^(zh|ja|ko)/i.test(lang) ? CJK_RUN : QUOTED)) {
+    parts.push({ text: text.slice(last, m.index), lang: base });
+    parts.push({ text: m[0], lang });
+    last = m.index + m[0].length;
+  }
+  parts.push({ text: text.slice(last), lang: base });
+  const out = [];
+  for (const part of parts) {
+    if (!speakable(part.text)) continue;
+    const prev = out.at(-1);
+    if (prev?.lang === part.lang) prev.text += ' ' + part.text;
+    else out.push({ ...part });
+  }
+  return out.map((part) => ({ ...part, text: unquote(part.text) }));
+}
+
+const ttsUrl = ({ text, lang }, { pitch = 1, character }) => {
+  const query = new URLSearchParams({ text, lang, pitch: String(pitch) });
+  if (character) query.set('character', character);
+  return '/tts?' + query;
+};
+
+// --- Prefetch ----------------------------------------------------------------------
+// Warms the server's cache for lines we know are coming, two at a time so the
+// browser keeps a free connection for whatever is playing now.
+const prefetched = new Set();
+const queue = [];
+let inFlight = 0;
+function pump() {
+  while (inFlight < 2 && queue.length) {
+    const url = queue.shift();
+    inFlight++;
+    fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .catch(() => prefetched.delete(url))
+      .finally(() => { inFlight--; pump(); });
+  }
+}
+export function prefetchSpeech(text, opts = {}) {
+  cloudEnabled().then((enabled) => {
+    if (!enabled) return;
+    for (const part of segments(text, opts)) {
+      const url = ttsUrl(part, opts);
+      if (prefetched.has(url)) continue;
+      prefetched.add(url);
+      queue.push(url);
+    }
+    pump();
+  });
+}
+
 export function stopSpeech() {
   current?.stop();
   current = null;
@@ -47,10 +112,14 @@ export function stopSpeech() {
 // Resolves when the line finishes, fails, or is stopped.
 // pitch picks a voice (low = deeper, high = brighter); rate sets the tempo.
 // character: 'lily' (Sienna) or 'cole' gets that character's own voice.
-export function speak(text, { lang, pitch = 1, rate = 1, character } = {}) {
+// base: the line's main language when it mixes in `lang` (see segments above).
+export function speak(text, opts = {}) {
+  const { pitch = 1, rate = 1 } = opts;
   stopSpeech();
+  const parts = segments(text, opts);
   return new Promise((resolve) => {
     let settled = false;
+    const id = String(Math.random());
     const handle = {
       stopped: false,
       stop() {
@@ -63,7 +132,6 @@ export function speak(text, { lang, pitch = 1, rate = 1, character } = {}) {
         settle();
       },
     };
-    const id = String(Math.random());
     const settle = () => {
       if (settled) return;
       settled = true;
@@ -72,41 +140,46 @@ export function speak(text, { lang, pitch = 1, rate = 1, character } = {}) {
     };
     current = handle;
 
-    const browser = () => {
-      if (handle.stopped || !synth) return settle();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = lang;
+    const browser = (part, next) => {
+      if (handle.stopped || !synth) return next();
+      const utter = new SpeechSynthesisUtterance(part.text);
+      utter.lang = part.lang;
       utter.pitch = pitch;
       utter.rate = rate;
-      const code = (lang || '').toLowerCase();
+      const code = (part.lang || '').toLowerCase();
       const voices = synth.getVoices();
       utter.voice =
         voices.find((v) => v.lang && v.lang.replace('_', '-').toLowerCase() === code) ||
         voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(code.slice(0, 2))) ||
         null;
-      utter.onend = utter.onerror = settle;
+      utter.onend = utter.onerror = next;
       synth.speak(utter);
     };
 
     cloudEnabled().then((enabled) => {
-      if (handle.stopped) return settle();
-      if (!enabled || !player) return browser();
-      const query = new URLSearchParams({ text, lang, pitch: String(pitch) });
-      if (character) query.set('character', character);
-      let fellBack = false;
-      const fallback = () => {
-        if (fellBack || settled || player.dataset.owner !== id) return;
-        fellBack = true;
-        browser();
+      // Fetch every later part now, so each is ready when the one before it ends.
+      if (enabled) parts.slice(1).forEach((part) => prefetchSpeech(part.text, { ...opts, lang: part.lang, base: undefined }));
+      const play = (i) => {
+        if (handle.stopped || i >= parts.length) return settle();
+        const part = parts[i];
+        const next = () => play(i + 1);
+        if (!enabled || !player) return browser(part, next);
+        let fellBack = false;
+        const fallback = () => {
+          if (fellBack || settled || player.dataset.owner !== id) return;
+          fellBack = true;
+          browser(part, next);
+        };
+        player.dataset.owner = id;
+        player.onended = () => player.dataset.owner === id && !fellBack && next();
+        player.onerror = fallback;
+        player.src = ttsUrl(part, opts);
+        player.defaultPlaybackRate = rate;
+        player.playbackRate = rate;
+        player.preservesPitch = true;
+        player.play().catch(fallback);
       };
-      player.dataset.owner = id;
-      player.onended = () => player.dataset.owner === id && settle();
-      player.onerror = fallback;
-      player.src = '/tts?' + query;
-      player.defaultPlaybackRate = rate;
-      player.playbackRate = rate;
-      player.preservesPitch = true;
-      player.play().catch(fallback);
+      play(0);
     });
   });
 }

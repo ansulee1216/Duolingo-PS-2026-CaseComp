@@ -93,14 +93,32 @@ function ttsVoice(lang, pitch, character) {
   const name = voices[character] ?? voices.pitch[bucket === -1 ? 5 : bucket];
   return `flux-${name}-${code}`;
 }
-async function synthesize(text, model) {
-  const upstream = await fetch(`https://api.deepgram.com/v2/speak?model=${model}&encoding=mp3`, {
-    method: 'POST',
-    headers: { Authorization: `Token ${ttsKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+// One Deepgram call per line. Audio is passed on chunk by chunk as it arrives, and
+// any request for the same line, during or after the call, reads the same chunks.
+function synthesize(key, text, model) {
+  const entry = { chunks: [], done: false, error: null, wake: [] };
+  const notify = () => entry.wake.splice(0).forEach(resolve => resolve());
+  entry.started = (async () => {
+    const upstream = await fetch(`https://api.deepgram.com/v2/speak?model=${model}&encoding=mp3`, {
+      method: 'POST',
+      headers: { Authorization: `Token ${ttsKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    if (!upstream.ok) throw Error(`${upstream.status} ${(await upstream.text()).slice(0, 300)}`);
+    (async () => {
+      for await (const chunk of upstream.body) {
+        entry.chunks.push(chunk);
+        notify();
+      }
+      entry.done = true;
+    })().catch(error => { entry.error = error; }).finally(notify);
+  })();
+  entry.started.catch(error => {
+    entry.error = error;
+    if (ttsCache.get(key) === entry) ttsCache.delete(key); // retry next time
+    console.error('TTS request failed:', error.message);
   });
-  if (!upstream.ok) throw Error(`${upstream.status} ${(await upstream.text()).slice(0, 300)}`);
-  return Buffer.from(await upstream.arrayBuffer());
+  return entry;
 }
 async function tts(res, params) {
   const text = params.get('text')?.trim() ?? '';
@@ -111,19 +129,27 @@ async function tts(res, params) {
   if (!text || text.length > 500 || !model) return json(res, {}, 400);
   const key = model + '\n' + text;
   if (!ttsCache.has(key)) {
-    ttsCache.set(key, synthesize(text, model));
+    ttsCache.set(key, synthesize(key, text, model));
     if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
   }
-  let audio;
+  const entry = ttsCache.get(key);
   try {
-    audio = await ttsCache.get(key);
-  } catch (error) {
-    ttsCache.delete(key);
-    console.error('TTS request failed:', error.message);
+    await entry.started;
+  } catch {
     return json(res, {}, 502);
   }
-  res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length });
-  res.end(audio);
+  // The audio for a given URL never changes, so the browser may keep it.
+  res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, max-age=86400' });
+  for (let i = 0; !res.destroyed; ) {
+    while (i < entry.chunks.length) res.write(entry.chunks[i++]);
+    if (entry.done) return res.end();
+    if (entry.error) {
+      if (ttsCache.get(key) === entry) ttsCache.delete(key);
+      console.error('TTS stream failed:', entry.error.message);
+      return res.destroy();
+    }
+    await new Promise(resolve => entry.wake.push(resolve));
+  }
 }
 
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);

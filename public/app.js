@@ -1,4 +1,4 @@
-import { speak, stopSpeech, unlockSpeech } from '/tts.js';
+import { speak, stopSpeech, unlockSpeech, prefetchSpeech } from '/tts.js';
 const $ = id => document.getElementById(id);
 // Call identity handed over by Duo Talk (?avatar=0-9&voice=real|bright|warm|deep).
 // Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
@@ -435,6 +435,10 @@ function caption(who, zh, english) {
   $('caption').replaceChildren(card);
   $('caption').hidden = false;
 }
+// The demo partner is Cole; your lines use the voice you picked in Duo Talk.
+const demoVoice = who => who === 'you'
+  ? { lang: 'zh-CN', pitch: ownVoice.ratio, rate: .85 }
+  : { lang: 'zh-CN', pitch: ownVoice.ratio > 1.15 ? .8 : 1.3, rate: .85, character: 'cole' };
 // Speaks one scripted line in Mandarin, lighting up whoever is talking.
 // Uses the neural voice when the server has one, else the browser's Chinese voice;
 // with neither it still shows the caption for a reading-length pause.
@@ -455,8 +459,7 @@ function say(s, who, zh, english) {
     el.classList.toggle('speaking', !(who === 'you' && s.muted));
     caption(who, zh, english);
     if (who === 'you' && s.muted) return settle();
-    const pitch = who === 'you' ? ownVoice.ratio : (ownVoice.ratio > 1.15 ? .8 : 1.3);
-    speak(zh, { lang: 'zh-CN', pitch, rate: .85, character: who === 'you' ? undefined : 'cole' }).then(settle);
+    speak(zh, demoVoice(who)).then(settle);
   });
 }
 async function runScript(s) {
@@ -493,6 +496,8 @@ async function demo() {
   session = s;
   // Unlock speech (and start loading voices) inside the click, before any awaited delay.
   unlockSpeech();
+  // Fetch the whole script during the fake partner search, so no line waits on the network.
+  for (const [who, zh] of DEMO_SCRIPT) if (who !== 'repeat') prefetchSpeech(zh, demoVoice(who));
   $('find').hidden = true;
   $('cancel').hidden = false;
   $('own-edit').disabled = true;

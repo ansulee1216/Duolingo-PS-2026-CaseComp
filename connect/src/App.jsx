@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { speak, stopSpeech as stopTts } from '../../public/tts.js';
+import { speak, stopSpeech as stopTts, prefetchSpeech } from '../../public/tts.js';
 import lilyIcon from './assets/lily-icon.png';
 import lilyFull from './assets/lily-full.png';
 import avatar0 from '../../public/avatars/avatar-0.webp';
@@ -233,9 +233,12 @@ const playDuoSound = (type) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isCJK = (s) => /[぀-ヿ㐀-鿿]/.test(s);
 
-const speakLine = (text, { lang, pitch = 1, rate = 1, character }) =>
+// Parenthesised romanization/translation is shown, not spoken.
+const spokenText = (text) => text.replace(/\([^)]*\)/g, '').trim();
+
+const speakLine = (text, { lang, pitch = 1, rate = 1, character, base }) =>
   new Promise((resolve) => {
-    const clean = text.replace(/\([^)]*\)/g, '').replace(/["“”]/g, '').trim();
+    const clean = spokenText(text);
     const estimate = Math.min(9000, Math.max(1400, clean.length * (isCJK(clean) ? 190 : 62)));
     const minMs = Math.min(estimate, 1600);
     const started = Date.now();
@@ -246,7 +249,7 @@ const speakLine = (text, { lang, pitch = 1, rate = 1, character }) =>
       const remaining = minMs - (Date.now() - started);
       setTimeout(resolve, Math.max(0, remaining));
     };
-    speak(clean, { lang, pitch, rate, character }).then(finish);
+    speak(clean, { lang, pitch, rate, character, base }).then(finish);
     setTimeout(finish, estimate + 8000); // safety net if playback never reports the end
   });
 
@@ -257,6 +260,10 @@ const splitSub = (text) => {
   const m = text.match(/^([\s\S]*?)\s*\(([^)]*)\)\s*$/);
   return m ? { main: m[1], sub: m[2] } : { main: text, sub: null };
 };
+
+// Lily talks in English with bits of the course language mixed in; each bit is
+// spoken by that language's voice.
+const LILY_VOICE = { pitch: 0.8, rate: 0.95, character: 'lily', base: 'en-US' };
 
 // --- Synthetic voice options -------------------------------------------------
 const SYNTH_VOICES = [
@@ -2207,7 +2214,7 @@ export default function App() {
     pushLine({ who: 'them', text, tip });
     if (tip) setStats((s) => ({ ...s, phrases: s.phrases + 1 }));
     setPartnerSpeaking(true);
-    const voice = who === 'lily' ? { pitch: 0.8, rate: 0.95, character: 'lily' } : partnerVoice();
+    const voice = who === 'lily' ? LILY_VOICE : partnerVoice();
     await speakLine(text, { lang: course.speechLang, ...voice });
     if (callToken.current === token) setPartnerSpeaking(false);
   };
@@ -2233,6 +2240,10 @@ export default function App() {
     setSheet(null);
     setMode('lily');
     setPhase('ringing');
+    // Fetch Lily's lines while the phone rings, so she answers without a pause.
+    [course.lilyGreeting, ...course.lilyTopics.map((t) => t.reply)].forEach((line) =>
+      prefetchSpeech(spokenText(line), { lang: course.speechLang, ...LILY_VOICE })
+    );
     playDuoSound('ring');
     later(() => playDuoSound('ring'), 1100);
     later(() => {
