@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 const clients = new Map();
@@ -7,9 +7,39 @@ const demoPassword = process.env.DUOS_DEMO_PASSWORD;
 if (process.env.RENDER === 'true' && !demoPassword) {
   throw new Error('Set DUOS_DEMO_PASSWORD before starting the hosted demo.');
 }
-const demoAuthorization = demoPassword
-  ? Buffer.from('Basic ' + Buffer.from('duos:' + demoPassword).toString('base64'))
-  : null;
+const sessionLifetime = 8 * 60 * 60;
+function equalSecret(left, right) {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+function signSession(expires) {
+  return createHmac('sha256', demoPassword).update('duos-session:' + expires).digest('base64url');
+}
+function signedIn(req) {
+  const token = req.headers.cookie?.match(/(?:^|;\s*)duos_session=([^;]+)/)?.[1] ?? '';
+  const [expires, signature] = token.split('.');
+  return /^\d+$/.test(expires) && Number(expires) > Date.now() &&
+    !!signature && equalSecret(signature, signSession(expires));
+}
+function signInPage(res, invalid = false) {
+  res.writeHead(invalid ? 401 : 200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in to Duos</title>
+<style>
+body{margin:0;padding:24px;font:1rem system-ui;color:#202820;background:#f4fbec}
+main{max-width:24rem;margin:10vh auto;padding:24px;background:white;border-radius:16px}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;font:inherit;border-radius:8px}
+button{background:#58cc02;color:#172406;font-weight:700;border:0}
+</style>
+<main><h1>Sign in to Duos</h1>
+${invalid ? '<p role="alert">That passcode didn’t match. Try again.</p>' : ''}
+<form method="post" action="/sign-in">
+<label for="passcode">Demo passcode</label>
+<input id="passcode" name="passcode" type="password" autocomplete="current-password" required>
+<button type="submit">Sign in</button></form></main></html>`);
+}
 const duration = Number(process.env.ROUND_SECONDS ?? 180) * 1000;
 const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 if (process.env.TURN_URL && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
@@ -72,14 +102,15 @@ function join(character) {
   }
   return client;
 }
-async function body(req) {
+async function readBody(req) {
   let data = '';
   for await (const chunk of req) {
     data += chunk;
     if (data.length > 32_768) throw Error('Request too large');
   }
-  return JSON.parse(data || '{}');
+  return data;
 }
+async function body(req) { return JSON.parse(await readBody(req) || '{}'); }
 function json(res, data, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -90,15 +121,23 @@ http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=()');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (demoAuthorization) {
-    const authorization = Buffer.from(req.headers.authorization ?? '');
-    if (authorization.length !== demoAuthorization.length || !timingSafeEqual(authorization, demoAuthorization)) {
-      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Duos demo"', 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('Duos demo sign-in required.');
-    }
-  }
   const path = new URL(req.url, 'http://localhost').pathname;
   try {
+    if (demoPassword && req.method === 'POST' && path === '/sign-in') {
+      const passcode = new URLSearchParams(await readBody(req)).get('passcode') ?? '';
+      if (!equalSecret(passcode, demoPassword)) return signInPage(res, true);
+      const expires = Date.now() + sessionLifetime * 1000;
+      const secure = process.env.RENDER === 'true' ? '; Secure' : '';
+      res.writeHead(303, {
+        Location: '/',
+        'Set-Cookie': `duos_session=${expires}.${signSession(expires)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sessionLifetime}${secure}`,
+      });
+      return res.end();
+    }
+    if (demoPassword && !signedIn(req)) {
+      if (req.method === 'GET' && (path === '/' || path === '/sign-in')) return signInPage(res);
+      return json(res, { error: 'Duos demo sign-in required.' }, 401);
+    }
     if (req.method === 'GET' && path === '/') {
       const contents = await readFile(new URL('./connect/dist/index.html', import.meta.url));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
