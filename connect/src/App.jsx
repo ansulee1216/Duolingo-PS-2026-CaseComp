@@ -39,8 +39,8 @@ import {
 } from 'lucide-react';
 
 /* ==========================================================================
-   DUOLINGO CONNECT — PROTOTYPE
-   Tap Connect → choose Lily (AI) or a real learner → your avatar speaks for
+   DUO TALK — PROTOTYPE
+   Tap Duo Talk → choose Lily (AI) or a real learner → your avatar speaks for
    you. Face is hidden by default; real vs. synthetic voice is the user's call.
    ========================================================================== */
 
@@ -2948,7 +2948,7 @@ export default function App() {
   const NavBar = () => {
     const items = [
       { id: 'learn', icon: Home, label: 'Learn' },
-      { id: 'connect', icon: Users, label: 'Connect', dot: true },
+      { id: 'connect', icon: Users, label: 'Duo Talk', dot: true },
       { id: 'safety', icon: Shield, label: 'Safety' },
       { id: 'profile', icon: User, label: 'Profile' }
     ];
@@ -3023,7 +3023,7 @@ export default function App() {
     <div className="px-4 pt-4 pb-6 space-y-4">
       <div className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
         <div className="text-[12px] font-black uppercase tracking-wider opacity-90">{course.name} · Speaking practice</div>
-        <h1 className="text-[22px] font-black leading-tight mt-0.5">Duolingo Connect</h1>
+        <h1 className="text-[22px] font-black leading-tight mt-0.5">Duo Talk</h1>
         <p className="text-[14px] font-bold opacity-95 mt-1 pr-6 leading-snug">Talk with Lily or a real learner. Your avatar does the talking.</p>
       </div>
 
@@ -4073,7 +4073,7 @@ export default function App() {
         </button>
       </div>
 
-      <h1 className="text-[30px] font-black leading-tight mt-4">Duolingo Connect</h1>
+      <h1 className="text-[30px] font-black leading-tight mt-4">Duo Talk</h1>
       <p className="text-[15px] font-bold mt-1.5 leading-snug" style={{ color: '#B9C7CE' }}>
         Real speaking practice, without the fear of talking to strangers.
       </p>
@@ -4094,7 +4094,7 @@ export default function App() {
         </div>
         <ol className="mt-2 space-y-2.5">
           {[
-            ['Tap Connect', 'Pick Lily (AI), a real learner, or a room.'],
+            ['Tap Duo Talk', 'Pick Lily (AI), a real learner, or a room.'],
             ['Your avatar speaks for you', 'Face hidden by default.'],
             ['Your voice, your call', 'Real or synthetic — switch anytime.']
           ].map(([t, s], i) => (
