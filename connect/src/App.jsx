@@ -3272,7 +3272,6 @@ export default function App() {
           <div
             ref={transcriptRef}
             className="h-[150px] overflow-y-auto no-scrollbar space-y-2 pr-0.5"
-            style={{ maskImage: 'linear-gradient(transparent, #000 20px)', WebkitMaskImage: 'linear-gradient(transparent, #000 20px)' }}
           >
             {transcript.map((line) => {
               const me = line.who === 'me';
