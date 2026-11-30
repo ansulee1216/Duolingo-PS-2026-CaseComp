@@ -351,3 +351,52 @@ if (embedded) {
     window.parent.postMessage('character-chat:back', location.origin);
   });
 }
+
+// Design tool screen previews. Only active when the local design tool (npm run design) hosts this page.
+let designHost = false;
+try { designHost = embedded && Boolean(window.parent.__designTool); } catch {}
+if (designHost) {
+  const inCall = (hints = false) => {
+    show('call');
+    $('timer').textContent = '1:42';
+    $('connection').textContent = `Connected. Your partner hears ${character}’s voice.`;
+    $('role').textContent = 'You want to hang out on Saturday, but you have to be home by 8 p.m.';
+    avatar('self', character, 'You');
+    avatar('partner', character === 'Lily' ? 'Zari' : 'Lily', 'Partner');
+    $('partner').classList.add('speaking');
+    $('repeat').disabled = false;
+    $('hints').hidden = !hints;
+    $('help').setAttribute('aria-expanded', String(hints));
+  };
+  const recap = (reason, reward) => {
+    session = { stopped: false };
+    end(session, reason, reward, false);
+  };
+  const screens = {
+    'Lobby': () => show('lobby'),
+    'Lobby · searching': () => {
+      show('lobby');
+      $('find').hidden = true;
+      $('queue').textContent = 'Waiting for a partner…';
+      $('cancel').hidden = false;
+    },
+    'Lobby · mic error': () => { show('lobby'); error('Microphone permission was denied. Allow microphone access in your browser’s site settings, then try again.'); },
+    'Call': () => inCall(),
+    'Call · help open': () => inCall(true),
+    'Recap · complete': () => recap('time', true),
+    'Recap · partner left': () => recap('partner', false),
+    'Recap · dropped': () => recap('dropped', false),
+  };
+  window.__designScreens = {
+    groups: { Duos: Object.keys(screens) },
+    go: (group, name) => {
+      if (session && active(session)) { release(session); if (session.id) request('/leave', { id: session.id }).catch(() => {}); }
+      session = undefined;
+      resetLobby();
+      error();
+      $('partner').classList.remove('speaking');
+      $('reaction').textContent = '';
+      screens[name]();
+    },
+  };
+}

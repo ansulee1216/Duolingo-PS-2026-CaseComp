@@ -1,6 +1,7 @@
 // Design overlay: injected only by `npm run design` (Vite dev server).
 // Option+D toggles. Pick an element, tweak it with live preview, Save writes the source file.
 
+window.__designTool = true; // lets the Duos iframe expose its screen previews
 const host = document.createElement('div');
 host.id = 'design-tool';
 document.documentElement.appendChild(host);
@@ -27,7 +28,8 @@ root.innerHTML = `
   .panel[hidden] { display: none; }
   .panel.left { right: auto; left: 12px; transform-origin: bottom left; }
   header { display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid #37464F; }
-  header .tabs { display: flex; gap: 2px; flex: 1; }
+  header .tabs { display: flex; gap: 2px; flex: 1; min-width: 0; }
+  header button { padding: 7px 8px; }
   button { font: 600 12px/1 system-ui; color: inherit; background: #202F36; border: 1px solid #37464F; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
   button.primary { background: #58CC02; border-color: #58A700; color: #0b1a02; }
   button.ghost { background: transparent; border-color: transparent; }
@@ -38,7 +40,7 @@ root.innerHTML = `
     button:not(:disabled):hover { background: #2B3A41; }
     button.primary:not(:disabled):hover { background: #61d906; }
   }
-  .body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
+  .body { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
   .foot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #37464F; align-items: center; }
   .foot .msg { flex: 1; color: #8FA3AD; font-size: 11px; }
   .msg.err { color: #FF4B4B; } .msg.ok { color: #89E219; }
@@ -64,6 +66,13 @@ root.innerHTML = `
   .token label { width: 96px; flex: none; font: 11px ui-monospace, monospace; color: #AFAFAF; }
   .empty { color: #777; text-align: center; padding: 30px 10px; line-height: 1.6; }
   button.primary kbd { background: #0b1a0222; border-color: #0b1a0233; color: #0b1a02; }
+  .nav { display: flex; gap: 6px; align-items: center; position: sticky; top: -10px; margin: -10px -10px 0; padding: 10px; background: #131F24; border-bottom: 1px solid #37464F; }
+  .nav .cur { flex: 1; text-align: center; font-weight: 700; color: #fff; }
+  .nav .cur small { display: block; font-weight: 500; color: #8FA3AD; font-size: 10px; margin-top: 2px; }
+  .screens { display: flex; flex-direction: column; gap: 2px; }
+  .screens button { text-align: left; background: transparent; border-color: transparent; padding: 7px 8px; font-weight: 500; }
+  .screens button.current { background: #1CB0F622; border-color: #1CB0F6; color: #fff; }
+  .screens h4 { margin: 10px 0 2px; }
   kbd { font: 10px ui-monospace, monospace; background: #202F36; border: 1px solid #37464F; border-radius: 4px; padding: 1px 4px; }
 </style>
 <div class="hl" hidden><span class="tag"></span></div>
@@ -72,6 +81,7 @@ root.innerHTML = `
 <section class="panel" hidden>
   <header>
     <div class="tabs">
+      <button data-tab="screens">Screens</button>
       <button data-tab="element" class="active">Element</button>
       <button data-tab="tokens">Tokens</button>
       <button data-tab="history">History</button>
@@ -91,7 +101,7 @@ const $ = s => root.querySelector(s);
 const hl = $('.hl'), hlTag = $('.hl .tag'), selBox = $('.sel'), fab = $('.fab'), panel = $('.panel');
 const body = $('.body'), msg = $('.msg'), saveBtn = $('.save'), revertBtn = $('.revert'), pickBtn = $('.pick');
 
-const state = { on: false, picking: false, tab: 'element', el: null, info: null, rules: [], dirty: new Map(), preview: [] };
+const state = { screen: -1, duosNames: null, on: false, picking: false, tab: 'element', el: null, info: null, rules: [], dirty: new Map(), preview: [] };
 
 // ---------------------------------------------------------------- utilities
 const api = async (route, opts = {}) => {
@@ -176,8 +186,17 @@ function setPicking(on) {
   hl.hidden = true;
   document.documentElement.style.cursor = on ? 'crosshair' : '';
 }
+// Shift the page over so the panel sits beside the phone instead of on top of it.
+function reserveSpace() {
+  const html = document.documentElement.style;
+  const left = panel.classList.contains('left');
+  html.paddingRight = state.on && !left ? '384px' : '';
+  html.paddingLeft = state.on && left ? '384px' : '';
+  window.dispatchEvent(new Event('resize'));
+}
 function toggle(on = !state.on) {
   state.on = on;
+  queueMicrotask(reserveSpace);
   fab.classList.toggle('on', on);
   panel.hidden = !on;
   if (!on) { setPicking(false); selBox.hidden = true; } else { setPicking(!state.el); render(); }
@@ -189,10 +208,11 @@ function onKey(e) {
   if (e.key === 'Escape') { if (state.picking) setPicking(false); }
   const typing = e.composedPath().some(n => n.tagName === 'INPUT' || n.tagName === 'TEXTAREA');
   if (!typing && e.key === 'p' && !e.metaKey && !e.ctrlKey) setPicking(!state.picking);
+  if (!typing && (e.key === '[' || e.key === ']')) { e.preventDefault(); stepScreen(e.key === ']' ? 1 : -1); }
 }
 fab.addEventListener('click', () => toggle());
 pickBtn.addEventListener('click', () => setPicking(!state.picking));
-$('.side').addEventListener('click', () => panel.classList.toggle('left'));
+$('.side').addEventListener('click', () => { panel.classList.toggle('left'); reserveSpace(); });
 root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
 saveBtn.addEventListener('click', () => save());
 revertBtn.addEventListener('click', () => revert());
@@ -252,6 +272,7 @@ function cssRulesFor(el) {
 function render() {
   root.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
   body.replaceChildren();
+  if (state.tab === 'screens') renderScreens();
   if (state.tab === 'element') renderElement();
   if (state.tab === 'tokens') renderTokens();
   if (state.tab === 'history') renderHistory();
@@ -396,6 +417,78 @@ function renderElement() {
   } else if (!info) {
     body.append(h('div', { class: 'hint' }, 'No JSX source or stylesheet rule matches this element. Try ↑ Parent.'));
   }
+}
+
+// ---------------------------------------------------------------- screens
+// The app (window.__designScreens) and the Duos iframe each expose { groups, go }.
+// Duos screens are listed once the iframe has loaded; until then one entry opens it.
+function screenList() {
+  const app = window.__designScreens;
+  if (!app) return [];
+  const list = [];
+  for (const [group, names] of Object.entries(app.groups)) {
+    if (group === 'Duos') {
+      for (const name of state.duosNames ?? ['Lobby']) list.push({ group, name, frame: true });
+    } else for (const name of names) list.push({ group, name });
+  }
+  return list;
+}
+const duosFrame = () => document.querySelector('iframe[src^="/character-chat"]');
+async function waitFor(fn, ms = 4000) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    const v = fn();
+    if (v) return v;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return null;
+}
+async function goScreen(index) {
+  const list = screenList();
+  const item = list[index];
+  if (!item) return;
+  revert();
+  state.el = null;
+  state.screen = index;
+  try {
+    if (item.frame) {
+      if (!duosFrame()) window.__designScreens.go('Duos', 'Duos');
+      const api = await waitFor(() => {
+        try { return duosFrame()?.contentWindow?.__designScreens; } catch { return null; }
+      });
+      if (!api) throw new Error('Duos didn’t load. Is the backend running?');
+      state.duosNames = api.groups.Duos;
+      api.go('Duos', item.name);
+      state.screen = screenList().findIndex(s => s.frame && s.name === item.name);
+    } else {
+      window.__designScreens.go(item.group, item.name);
+    }
+    say(`${item.group} · ${item.name}`);
+  } catch (err) { say(err.message, 'err'); }
+  if (state.tab === 'screens' || state.tab === 'element') render();
+}
+function stepScreen(dir) {
+  const n = screenList().length;
+  if (n) goScreen(state.screen < 0 ? 0 : (state.screen + dir + n) % n);
+}
+
+function renderScreens() {
+  const list = screenList();
+  if (!list.length) { body.append(h('div', { class: 'empty' }, 'No screen map found. Is App.jsx running in dev mode?')); return; }
+  const cur = list[state.screen];
+  body.append(h('div', { class: 'nav' },
+    h('button', { title: 'Previous screen ([)', onclick: () => stepScreen(-1) }, '←'),
+    h('div', { class: 'cur' }, cur ? cur.name : 'Pick a screen', h('small', {}, cur ? `${cur.group} · ${state.screen + 1}/${list.length}` : `${list.length} screens · [ and ] to step`)),
+    h('button', { title: 'Next screen (])', onclick: () => stepScreen(1) }, '→'),
+  ));
+  const wrap = h('div', { class: 'screens' });
+  let group;
+  list.forEach((item, i) => {
+    if (item.group !== group) { group = item.group; wrap.append(h('h4', {}, group)); }
+    wrap.append(h('button', { class: i === state.screen ? 'current' : '', onclick: () => goScreen(i) },
+      item.frame && !state.duosNames ? 'Open Duos…' : item.name));
+  });
+  body.append(wrap, h('div', { class: 'hint' }, 'Screens use sample data and stop any timers, so they stay put. Pick an element on any screen to edit it.'));
 }
 
 async function renderTokens() {

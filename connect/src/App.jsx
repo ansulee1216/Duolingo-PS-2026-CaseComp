@@ -2841,6 +2841,71 @@ export default function App() {
     setLiveChat(true);
   };
 
+  // ---- design tool: jump to any screen (dev only; stripped from builds) ----------
+  if (import.meta.env.DEV) {
+    const sampleCall = (who) => {
+      const topic = (who === 'lily' ? course.lilyTopics : course.peers[0].topics)[0];
+      const lines = [
+        { who: 'them', text: who === 'lily' ? course.lilyGreeting : course.peers[0].greeting },
+        { who: 'me', text: topic.userSay },
+        { who: 'them', text: topic.reply, tip: topic.tip },
+      ];
+      const redaction = who === 'peer' && redactPII(course.guardDemo);
+      if (redaction) {
+        lines.push({ who: 'me', segments: redaction.segments });
+        lines.push({ who: 'guard', text: `Duo Guardian muted personal info before ${course.peers[0].name} could hear it.` });
+      }
+      setTranscript(lines.map((l, i) => ({ id: i, ...l })));
+      setSeconds(94);
+      setStats({ turns: 2, phrases: 1, blocked: redaction ? redaction.count : 0 });
+    };
+    const flow = (m, p, extra) => () => { setMode(m); setPeerIdx(0); setPhase(p); extra?.(); };
+    const screens = {
+      'Home tabs': {
+        'Connect': () => setTab('connect'),
+        'Learn': () => setTab('learn'),
+        'Safety': () => setTab('safety'),
+        'Profile': () => setTab('profile'),
+        'Before you connect (sheet)': () => setSheet('precall'),
+        'Call identity (sheet)': () => setSheet('edit'),
+      },
+      'Call Lily': {
+        'Ringing': flow('lily', 'ringing'),
+        'In call': flow('lily', 'call', () => sampleCall('lily')),
+        'Recap': flow('lily', 'recap', () => sampleCall('lily')),
+      },
+      'Real person': {
+        'Matching': flow('peer', 'matching', () => setMatchStep(2)),
+        'Matched': flow('peer', 'matched', () => setMatchStep(4)),
+        'In call (with Guardian)': flow('peer', 'call', () => sampleCall('peer')),
+        'Recap': flow('peer', 'recap', () => sampleCall('peer')),
+      },
+      'Connect Rooms': {
+        'Paywall': () => setRoomStep('paywall'),
+        'Room setup': () => { setSubscribed(true); setRoomStep('setup'); },
+        'In a room': () => { setSubscribed(true); setInRoom(true); },
+      },
+      'Duos': { 'Duos': () => setLiveChat(true) },
+    };
+    window.__designScreens = {
+      groups: Object.fromEntries(Object.entries(screens).map(([g, s]) => [g, Object.keys(s)])),
+      go: (group, name) => {
+        callToken.current += 1;
+        resetCall();
+        clearTimeout(toastTimer.current);
+        setToast(null);
+        setSheet(null);
+        setRoomStep(null);
+        setInRoom(false);
+        setLiveChat(false);
+        setPhase('idle');
+        setMode(null);
+        setTab('connect');
+        screens[group][name]();
+      },
+    };
+  }
+
   keyRef.current = { phase, sheet, startLily, hangUp, nextPartner, triggerGuardianDemo, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat };
   useEffect(() => {
     const onKey = (e) => {
