@@ -35,7 +35,8 @@ import {
   AudioLines,
   Star,
   BookOpen,
-  Video
+  Video,
+  ArrowLeftRight
 } from 'lucide-react';
 
 /* ==========================================================================
@@ -2494,7 +2495,6 @@ export default function App() {
   const [meSpeaking, setMeSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
   const [stats, setStats] = useState({ turns: 0, phrases: 0, blocked: 0 });
@@ -2600,7 +2600,6 @@ export default function App() {
     setMeSpeaking(false);
     setListening(false);
     setBusy(false);
-    setMuted(false);
     setKeyboardOpen(false);
     setRating(null);
     topicCursor.current = 0;
@@ -2703,10 +2702,6 @@ export default function App() {
   // ---- the user speaks -----------------------------------------------------------
   const userSays = async (text, topic) => {
     if (phase !== 'call') return;
-    if (muted) {
-      showToast('Your mic is muted');
-      return;
-    }
     const token = callToken.current;
 
     // Duo Guardian: catch personal info before it reaches a real person
@@ -2754,10 +2749,6 @@ export default function App() {
 
   const onSpeakPress = () => {
     if (phase !== 'call' || busy || listening) return;
-    if (muted) {
-      showToast('Your mic is muted');
-      return;
-    }
     playDuoSound('pop');
     const scripted = nextTopic();
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3905,8 +3896,12 @@ export default function App() {
         {/* Bottom panel */}
         <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
           {/* Self view — small, bottom-right corner, sits just above the panel */}
-          <div
-            className="absolute rounded-2xl overflow-hidden border-white shadow-lg"
+          <button
+            type="button"
+            disabled={isLily}
+            onClick={isLily ? undefined : toggleVoiceInCall}
+            aria-label={isLily ? undefined : voiceMode === 'synthetic' ? `Synthetic voice on. Switch to real voice` : 'Real voice on. Switch to synthetic voice'}
+            className="absolute rounded-2xl overflow-hidden border-white shadow-lg text-left p-0"
             style={{
               right: 16,
               bottom: 'calc(100% + 12px)',
@@ -3925,11 +3920,6 @@ export default function App() {
               ) : (
                 <PeerAvatarSVG preset={avatarPreset} isSpeaking={meSpeaking} />
               )}
-              {muted && (
-                <span className="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: C.cardinal }}>
-                  <MicOff className="w-3 h-3 text-white" strokeWidth={3} />
-                </span>
-              )}
             </div>
             <div className="bg-white px-1 py-0.5 flex items-center justify-center gap-1 font-black uppercase" style={{ color: C.wolf, fontSize: 9 }}>
               {!isLily && voiceMode === 'synthetic' ? (
@@ -3938,11 +3928,12 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <Mic className="w-3 h-3" /> {isLily ? 'You' : 'Real voice'}
+                  <Mic className="w-3 h-3" /> {isLily ? 'You' : 'Real'}
                 </>
               )}
+              {!isLily && <ArrowLeftRight className="w-3 h-3" style={{ color: C.macaw }} strokeWidth={3} />}
             </div>
-          </div>
+          </button>
 
           {/* Transcript */}
           <div
@@ -4029,75 +4020,67 @@ export default function App() {
             ))}
           </div>
 
-          {keyboardOpen && (
-            <form onSubmit={onTypedSubmit} className="flex gap-2 mt-3 rise-in">
-              <input
-                autoFocus
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={`Type in ${course.name}…`}
-                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border-2 text-[14px] font-bold outline-none"
-                style={{ borderColor: C.swan, background: C.polar, color: C.eel }}
-                onFocus={(e) => (e.target.style.borderColor = C.blueJay)}
-                onBlur={(e) => (e.target.style.borderColor = C.swan)}
-              />
-              <button type="submit" className="duo-btn duo-blue px-3.5 !rounded-xl flex items-center" aria-label="Send">
-                <Send className="w-5 h-5" />
-              </button>
-            </form>
-          )}
-
-          {/* Controls */}
-          <div className="flex items-center gap-2.5 mt-4">
-            <button
-              className={`duo-btn w-[52px] h-[52px] flex items-center justify-center ${muted ? 'duo-red' : 'duo-white'}`}
-              style={muted ? {} : { color: C.eel }}
-              onClick={() => {
-                playDuoSound('pop');
-                setMuted((m) => !m);
-              }}
-              aria-label={muted ? 'Unmute' : 'Mute'}
-            >
-              {muted ? <MicOff className="w-6 h-6" strokeWidth={2.5} /> : <Mic className="w-6 h-6" strokeWidth={2.5} />}
-            </button>
-            {!isLily && (
+          {/* Controls: one primary action (talk), one mode switch, one exit.
+              Speak is push-to-talk, so there's no separate mute. Typing swaps in
+              for the Speak button rather than stacking a second input above it. */}
+          <div className="flex items-start gap-3 mt-4">
+            <div className="flex flex-col items-center gap-1 shrink-0">
               <button
                 className="duo-btn duo-white w-[52px] h-[52px] flex items-center justify-center"
-                style={{
-                  color: voiceMode === 'synthetic' ? C.macaw : C.eel,
-                  background: voiceMode === 'synthetic' ? C.iguana : '#fff',
-                  borderColor: voiceMode === 'synthetic' ? C.blueJay : C.swan,
-                  boxShadow: `0 4px 0 ${voiceMode === 'synthetic' ? C.blueJay : C.swan}`
+                style={{ color: C.eel }}
+                onClick={() => {
+                  playDuoSound('pop');
+                  setKeyboardOpen((k) => !k);
                 }}
-                onClick={toggleVoiceInCall}
-                aria-label="Switch voice"
-                title={voiceMode === 'synthetic' ? 'Synthetic voice on — tap for real voice' : 'Real voice — tap for synthetic'}
+                aria-label={keyboardOpen ? 'Switch to speaking' : 'Switch to typing'}
               >
-                <AudioLines className="w-6 h-6" strokeWidth={2.5} />
+                {keyboardOpen ? <Mic className="w-6 h-6" strokeWidth={2.5} /> : <Keyboard className="w-6 h-6" strokeWidth={2.5} />}
+              </button>
+              <span className="text-[11px] font-black uppercase tracking-wide" style={{ color: C.wolf }}>
+                {keyboardOpen ? 'Speak' : 'Type'}
+              </span>
+            </div>
+
+            {keyboardOpen ? (
+              <form onSubmit={onTypedSubmit} className="flex-1 min-w-0 flex gap-2 rise-in">
+                <input
+                  autoFocus
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={`Type in ${course.name}…`}
+                  className="flex-1 min-w-0 h-[52px] px-3.5 rounded-2xl border-2 text-[15px] font-bold outline-none"
+                  style={{ borderColor: C.swan, background: C.polar, color: C.eel }}
+                  onFocus={(e) => (e.target.style.borderColor = C.blueJay)}
+                  onBlur={(e) => (e.target.style.borderColor = C.swan)}
+                />
+                <button
+                  type="submit"
+                  className={`duo-btn w-[52px] h-[52px] flex items-center justify-center shrink-0 ${input.trim() && !busy ? 'duo-green' : 'duo-disabled'}`}
+                  disabled={!input.trim() || busy}
+                  aria-label="Send"
+                >
+                  <Send className="w-5 h-5" strokeWidth={2.5} />
+                </button>
+              </form>
+            ) : (
+              <button
+                className={`duo-btn flex-1 min-w-0 h-[52px] text-[15px] flex items-center justify-center gap-2 ${busy || listening ? 'duo-disabled' : 'duo-green'}`}
+                disabled={busy || listening}
+                onClick={onSpeakPress}
+              >
+                <Mic className="w-5 h-5" strokeWidth={3} />
+                {listening ? 'Listening' : busy ? `${isLily ? 'Lily' : peer.name}'s turn` : 'Tap to speak'}
               </button>
             )}
-            <button
-              className={`duo-btn flex-1 h-[52px] text-[15px] flex items-center justify-center gap-2 ${busy || listening ? 'duo-disabled' : 'duo-green'}`}
-              disabled={busy || listening}
-              onClick={onSpeakPress}
-            >
-              <Mic className="w-5 h-5" strokeWidth={3} />
-              {listening ? 'Listening' : 'Speak'}
-            </button>
-            <button
-              className="duo-btn duo-white w-[52px] h-[52px] flex items-center justify-center"
-              style={{ color: keyboardOpen ? C.macaw : C.eel }}
-              onClick={() => {
-                playDuoSound('pop');
-                setKeyboardOpen((k) => !k);
-              }}
-              aria-label="Type instead"
-            >
-              <Keyboard className="w-6 h-6" strokeWidth={2.5} />
-            </button>
-            <button className="duo-btn duo-red w-[52px] h-[52px] flex items-center justify-center" onClick={hangUp} aria-label="End call">
-              <PhoneOff className="w-6 h-6" strokeWidth={2.5} />
-            </button>
+
+            <div className="flex flex-col items-center gap-1 shrink-0">
+              <button className="duo-btn duo-red w-[52px] h-[52px] flex items-center justify-center" onClick={hangUp} aria-label="End call">
+                <PhoneOff className="w-6 h-6" strokeWidth={2.5} />
+              </button>
+              <span className="text-[11px] font-black uppercase tracking-wide" style={{ color: C.cardinal }}>
+                End
+              </span>
+            </div>
           </div>
         </div>
       </div>
