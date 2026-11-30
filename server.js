@@ -166,7 +166,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST') return json(res, {}, 404);
     const data = await body(req);
-    if (path === '/join' && /^(Lily|Zari|avatar:[0-9])$/.test(data.character)) {
+    if (path === '/join' && /^avatar:[0-9]$/.test(data.character)) {
       return json(res, { id: join(data.character).id });
     }
     const client = clients.get(data.id);

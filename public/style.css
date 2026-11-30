@@ -92,10 +92,10 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 }
 .scene-art {
   display: flex; align-items: flex-end; justify-content: center; width: 120px; height: 120px;
-  border-radius: 22px 22px 0 0; overflow: hidden; background: var(--art-bg, #fff);
+  border-radius: 22px 22px 0 0; overflow: hidden; background: #fff;
 }
+.scene-self { background: var(--own-bg, var(--iguana)); }
 .scene-art img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; display: block; }
-.scene-self.zari img { transform: scaleX(-1); }
 .scene-partner { align-items: center; background: #fff; color: var(--blue-jay); font-size: 52px; font-weight: 900; }
 .searching .scene-partner { animation: waiting 1.2s ease-in-out infinite alternate; }
 @keyframes waiting { from { transform: translateY(6px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
@@ -107,11 +107,13 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 }
 .intro p { margin-top: 10px; color: var(--eel); font-size: 16px; }
 
-.call-as { margin-top: 22px; }
-.call-as-head {
-  display: flex; align-items: center; justify-content: space-between; min-height: 44px;
-  color: var(--wolf); font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+.identity {
+  display: flex; align-items: center; gap: 12px; margin-top: 22px; padding-top: 14px; border-top: 2px solid var(--swan);
 }
+.identity-art { flex: none; width: 44px; height: 44px; overflow: hidden; border-radius: 12px; background: var(--own-bg, var(--iguana)); }
+.identity-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.identity-text { flex: 1; min-width: 0; color: var(--wolf); font-size: 16px; }
+.identity-text strong { color: var(--eel); font-weight: 900; }
 .own-edit {
   min-width: 44px; min-height: 44px; padding: 0 8px; margin-right: -8px; border: 0; border-radius: 12px; background: transparent;
   color: var(--macaw); font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
@@ -119,26 +121,6 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 }
 .own-edit:disabled { color: var(--hare); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .own-edit:not(:disabled):hover { background: rgba(28, 176, 246, .1); } }
-
-.characters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.character {
-  position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: left;
-  background: #fff; border: 2px solid var(--swan); border-radius: 16px; box-shadow: 0 4px 0 var(--swan);
-  transition: transform 80ms ease, box-shadow 80ms ease, border-color 150ms ease, background-color 150ms ease;
-}
-.character:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
-.character[aria-pressed=true] { border-color: var(--blue-jay); background: var(--iguana); box-shadow: 0 4px 0 var(--blue-jay); }
-.character[aria-pressed=true] strong { color: var(--macaw-dark); }
-.character:disabled { cursor: default; }
-.character:disabled[aria-pressed=false] { opacity: .5; }
-.character .art { display: block; aspect-ratio: 1; overflow: hidden; }
-.character .art img { width: 100%; height: 100%; display: block; object-fit: contain; object-position: bottom; }
-.character.own .art { background: var(--own-bg, #DDF4FF); }
-.character.lily .art { background: #EBE2FF; }
-.character.zari .art { background: #FFE6F3; }
-.character-info { display: block; padding: 8px 10px 10px; }
-.character-info strong { display: block; font-size: 15px; font-weight: 900; color: var(--eel); }
-.character-info small { display: block; font-size: 13px; }
 
 .queue { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; color: var(--wolf); font-size: 15px; }
 .queue::before {
@@ -323,5 +305,5 @@ html[data-screen=lobby] .error { order: -1; }
   .stage.speaking img, .searching .scene-partner { animation: none; }
   .stage-wrap:has(.stage.speaking) .wave i { animation: none; transform: scaleY(.7); }
   .queue::before { animation-duration: 1.4s; }
-  .primary, .secondary, .danger, .character { transition-property: filter, background-color, border-color; }
+  .primary, .secondary, .danger { transition-property: filter, background-color, border-color; }
 }

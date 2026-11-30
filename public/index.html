@@ -35,25 +35,10 @@
         <ul class="facts"><li>3 min</li><li>Mandarin</li><li>Voice only</li></ul>
         <p>You each get one detail the other doesn’t know.</p>
       </div>
-      <div class="call-as">
-        <div class="call-as-head">
-          <span id="call-as-label">Call as</span>
-          <button class="own-edit" id="own-edit" type="button" aria-label="Edit your avatar and voice" hidden>Edit</button>
-        </div>
-        <div class="characters picker" role="group" aria-labelledby="call-as-label">
-          <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
-            <span class="art own-art"><img id="own-art" src="/avatars/avatar-2.webp" alt=""></span>
-            <span class="character-info"><strong>You</strong><small id="own-voice">Warm voice</small></span>
-          </button>
-          <button class="character lily" type="button" data-character="Lily" aria-pressed="false">
-            <span class="art"><img src="/lily.png" alt=""></span>
-            <span class="character-info"><strong>Lily</strong><small>Low voice</small></span>
-          </button>
-          <button class="character zari" type="button" data-character="Zari" aria-pressed="false">
-            <span class="art"><img src="/zari.png" alt=""></span>
-            <span class="character-info"><strong>Zari</strong><small>High voice</small></span>
-          </button>
-        </div>
+      <div class="identity">
+        <span class="identity-art"><img id="own-art" src="/avatars/avatar-2.webp" alt=""></span>
+        <span class="identity-text"><strong>You</strong> · <span id="own-voice">Warm voice</span></span>
+        <button class="own-edit" id="own-edit" type="button" aria-label="Edit your avatar and voice" hidden>Edit</button>
       </div>
       <p id="queue" class="queue" role="status"></p>
       <div class="actions">
@@ -105,8 +90,8 @@
     <section id="recap" hidden>
       <div class="recap-hero">
         <div class="recap-pair">
-          <div class="recap-avatar" id="recap-avatar"><img src="/lily.png" alt=""></div>
-          <div class="recap-avatar" id="recap-partner"><img src="/zari.png" alt=""></div>
+          <div class="recap-avatar" id="recap-avatar"><img src="/avatars/avatar-2.webp" alt=""></div>
+          <div class="recap-avatar" id="recap-partner"><img src="/avatars/avatar-0.webp" alt=""></div>
         </div>
         <h2>Call complete</h2>
         <p id="recap-message" role="status"></p>
@@ -125,7 +110,7 @@
         <button id="save" class="secondary" type="button" aria-pressed="false">Save phrases</button>
       </article>
       <div class="rate" id="rate">
-        <span class="rate-who"><img id="rate-art" src="/zari.png" alt=""><strong id="rate-name">Learner</strong></span>
+        <span class="rate-who"><img id="rate-art" src="/avatars/avatar-0.webp" alt=""><strong id="rate-name">Learner</strong></span>
         <button class="rate-btn" type="button" data-rate="up" aria-pressed="false" aria-label="Good call"><svg aria-hidden="true"><use href="#i-up"/></svg></button>
         <button class="rate-btn down" type="button" data-rate="down" aria-pressed="false" aria-label="Bad call"><svg aria-hidden="true"><use href="#i-up"/></svg></button>
         <button class="report" id="report" type="button"><svg aria-hidden="true"><use href="#i-flag"/></svg><span>Report</span></button>

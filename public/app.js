@@ -11,7 +11,6 @@ const VOICES = {
 };
 // Each avatar portrait's own background color, so frames blend into the art.
 const AVATAR_BG = ['#FDF1B0', '#4B4B4B', '#EFE1FC', '#8B6AC7', '#C564A4', '#3660A8', '#FDF1B0', '#D2FBE8', '#E5E5E5', '#8B6AC7'];
-const CHARACTER_BG = { Lily: '#EBE2FF', Zari: '#FFE6F3' };
 
 // Each role gets its own secret and phrases, so the hints never give away the other person's detail.
 const ROLES = [
@@ -40,16 +39,12 @@ let own = 'avatar:' + preset;
 const isOwn = c => c.startsWith('avatar:');
 const art = c => isOwn(c) ? `/avatars/avatar-${c.slice(7)}.webp` : `/${c.toLowerCase()}.png`;
 const kind = c => isOwn(c) ? 'own' : c.toLowerCase();
-const bg = c => isOwn(c) ? AVATAR_BG[c.slice(7)] ?? '#DDF4FF' : CHARACTER_BG[c];
-const ratio = c => isOwn(c) ? ownVoice.ratio : c === 'Lily' ? .82 : 1.22;
+const bg = c => (isOwn(c) && AVATAR_BG[c.slice(7)]) || '#DDF4FF';
 // A learner who calls as their own avatar has no name to show.
 const nameOf = c => isOwn(c) ? 'Learner' : c;
 const partnerCalled = c => isOwn(c) ? 'Your partner' : c;
+// Everyone appears as their own avatar and speaks in the voice they chose in Duo Talk.
 let character = own;
-try {
-  const last = localStorage.getItem('duos-character');
-  if (last === 'Lily' || last === 'Zari') character = last;
-} catch {}
 let session;
 let saved = false;
 try { saved = localStorage.getItem('character-chat-phrase') === 'saved'; } catch {}
@@ -112,9 +107,8 @@ function setupCall(role, partner) {
   paint($('self'), character);
   $('call').style.setProperty('--stage-bg', bg(partner));
   $('partner-name').textContent = nameOf(partner);
-  // Lily and Zari are voices a learner picked, so say it's a person, not the AI from Duo Talk.
-  $('partner-meta').textContent = isOwn(partner) ? 'Mandarin' : 'Learner · Mandarin';
-  $('self-label').textContent = isOwn(character) ? ownVoice.short : character;
+  $('partner-meta').textContent = 'Mandarin';
+  $('self-label').textContent = ownVoice.short;
   $('self').classList.remove('muted');
 }
 function release(s) {
@@ -206,7 +200,7 @@ async function prepare(s) {
   const source = s.context.createMediaStreamSource(s.raw);
   const filter = new AudioWorkletNode(s.context, 'character-voice', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
-    processorOptions: { ratio: ratio(character) },
+    processorOptions: { ratio: ownVoice.ratio },
   });
   filter.onprocessorerror = () => fail(s, 'Voice filter failed. The microphone is muted and the call has ended.');
   const eq = s.context.createBiquadFilter();
@@ -378,7 +372,7 @@ async function find() {
   show('lobby');
   $('find').disabled = true;
   $('find').textContent = 'Starting your mic…';
-  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = true; });
+  $('own-edit').disabled = true;
   const s = { stopped: false, muted: false };
   session = s;
   try {
@@ -411,30 +405,17 @@ function resetLobby() {
   $('cancel').hidden = true;
   $('queue').textContent = '';
   $('lobby').classList.remove('searching');
-  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = false; });
+  $('own-edit').disabled = false;
 }
 function showIdentity() {
-  $('own-art').src = art(own);
+  character = own;
   document.documentElement.style.setProperty('--own-bg', bg(own));
+  $('own-art').src = art(own);
   $('own-voice').textContent = ownVoice.label;
-  document.querySelector('.character.own').dataset.character = own;
-}
-function pick(choice) {
-  character = choice;
-  document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.character === choice)));
-  $('scene-self').src = art(choice);
-  $('scene-self').parentElement.style.setProperty('--art-bg', bg(choice));
-  $('scene-self').parentElement.className = 'scene-art scene-self ' + kind(choice);
+  $('scene-self').src = art(own);
 }
 showIdentity();
-pick(character);
 document.documentElement.dataset.screen = 'lobby';
-document.querySelectorAll('[data-character]').forEach(button => {
-  button.onclick = () => {
-    pick(button.dataset.character);
-    try { localStorage.setItem('duos-character', isOwn(character) ? 'avatar' : character); } catch {}
-  };
-});
 $('find').onclick = find;
 $('hear').onclick = () => playPartner(session);
 $('again').onclick = () => { resetLobby(); find(); };
@@ -500,20 +481,16 @@ if (embedded) {
   // Your avatar is edited in Duo Talk's call identity sheet; edits stream back while it's open.
   $('own-edit').hidden = false;
   $('own-edit').onclick = () => {
-    pick(own);
-    try { localStorage.setItem('duos-character', 'avatar'); } catch {}
     window.parent.postMessage('character-chat:edit-identity', location.origin);
   };
   window.addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== window.parent || data?.type !== 'character-chat:identity') return;
     if (!/^[0-9]$/.test(String(data.avatar)) || !Object.hasOwn(VOICES, data.voice)) return;
     if (session && active(session)) return; // never swap identity mid-search or mid-call
-    const wasOwn = isOwn(character);
     preset = String(data.avatar);
     ownVoice = VOICES[data.voice];
     own = 'avatar:' + preset;
     showIdentity();
-    if (wasOwn) pick(own);
   });
   document.documentElement.classList.add('connect-chat');
   for (const heading of document.querySelectorAll('main h1, main h2')) heading.tabIndex = -1;
@@ -528,7 +505,7 @@ if (embedded) {
 let designHost = false;
 try { designHost = embedded && Boolean(window.parent.__designTool); } catch {}
 if (designHost) {
-  const sample = () => ({ stopped: false, partner: character === 'Lily' ? 'Zari' : 'Lily', role: 0, endsAt: 1 });
+  const sample = () => ({ stopped: false, partner: preset === '0' ? 'avatar:5' : 'avatar:0', role: 0, endsAt: 1 });
   const inCall = ({ hints = true, wrapUp = false, repeat = false } = {}) => {
     session = sample();
     setupCall(0, session.partner);
