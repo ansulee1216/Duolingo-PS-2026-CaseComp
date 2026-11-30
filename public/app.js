@@ -491,11 +491,9 @@ async function demo() {
   show('lobby');
   const s = { stopped: false, muted: false, demo: true, timers: [] };
   session = s;
-  lastWasDemo = true;
   // Unlock speech (and start loading voices) inside the click, before any awaited delay.
   unlockSpeech();
   $('find').hidden = true;
-  $('demo').hidden = true;
   $('cancel').hidden = false;
   $('own-edit').disabled = true;
   $('queue').textContent = 'Finding a partner…';
@@ -509,11 +507,34 @@ async function demo() {
   event(s, { type: 'start', endsAt: Date.now() + DEMO_SECONDS * 1000 }, 0);
   runScript(s);
 }
-let lastWasDemo = false;
+// Presenter-only switch (Duo Talk's Demo controls, or D anywhere). Shared through localStorage
+// with Duo Talk, so it stays on across reloads and flips in both places at once.
+const DEMO_KEY = 'duos-demo';
+let demoMode = false;
+try { demoMode = localStorage.getItem(DEMO_KEY) === 'on'; } catch {}
+function showDemoMode() {
+  $('demo-badge').hidden = !demoMode;
+}
+function setDemoMode(on) {
+  demoMode = on;
+  try { localStorage.setItem(DEMO_KEY, on ? 'on' : 'off'); } catch {}
+  showDemoMode();
+}
+window.addEventListener('storage', ({ key, newValue }) => {
+  if (key !== DEMO_KEY) return;
+  demoMode = newValue === 'on';
+  showDemoMode();
+});
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() !== 'd' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+  setDemoMode(!demoMode);
+});
+showDemoMode();
+const startCall = () => (demoMode ? demo() : find());
 function resetLobby() {
   $('find').disabled = false;
   $('find').hidden = false;
-  $('demo').hidden = false;
   $('find').textContent = 'Find a partner';
   $('cancel').hidden = true;
   $('queue').textContent = '';
@@ -529,10 +550,9 @@ function showIdentity() {
 }
 showIdentity();
 document.documentElement.dataset.screen = 'lobby';
-$('find').onclick = () => { lastWasDemo = false; find(); };
-$('demo').onclick = demo;
+$('find').onclick = startCall;
 $('hear').onclick = () => playPartner(session);
-$('again').onclick = () => { resetLobby(); lastWasDemo ? demo() : find(); };
+$('again').onclick = () => { resetLobby(); startCall(); };
 $('change').onclick = () => { resetLobby(); error(); show('lobby'); };
 $('cancel').onclick = () => {
   const s = session;

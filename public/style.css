@@ -171,6 +171,11 @@ html[data-screen=call] main { max-width: none; padding: 0; overflow: hidden; }
 .reaction { animation: enter 220ms var(--ease-out) both; }
 .reaction[data-tone=info] { border-color: transparent; background: var(--eel); color: #fff; }
 .reaction[data-tone=warn] { border-color: #FFE08A; background: #FFF4CC; color: #8A6400; }
+/* Demo mode is on: calls use the scripted partner (toggle with D) */
+.demo-badge {
+  position: absolute; right: 16px; padding: 3px 8px; border-radius: 999px; background: var(--polar);
+  color: var(--wolf); font-size: 11px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+}
 /* Demo mode: what the scripted speaker just said, above the panel and clear of the self view */
 .caption { position: absolute; left: 16px; right: 116px; bottom: 16px; pointer-events: none; }
 .caption > div {

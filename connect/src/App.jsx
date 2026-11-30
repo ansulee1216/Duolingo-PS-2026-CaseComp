@@ -2058,6 +2058,19 @@ export default function App() {
   const [courseIdx, setCourseIdx] = useState(2);
   const [tab, setTab] = useState('connect'); // learn | connect | safety | profile
   const [panelOpen, setPanelOpen] = useState(true);
+  // Demo mode: the learner call (Duos) plays a scripted partner, so it can be tested on one device.
+  // Shared with the Duos frame through localStorage; D toggles it from either side.
+  const [duosDemo, setDuosDemo] = useState(() => {
+    try { return localStorage.getItem('duos-demo') === 'on'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('duos-demo', duosDemo ? 'on' : 'off'); } catch {}
+  }, [duosDemo]);
+  useEffect(() => {
+    const onStorage = (e) => { if (e.key === 'duos-demo') setDuosDemo(e.newValue === 'on'); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const [scale, setScale] = useState(1);
 
   // Call identity (the privacy defaults)
@@ -2448,9 +2461,13 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       const k = keyRef.current;
-      if (k.liveChat) return;
       const key = e.key.toLowerCase();
       const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+      if (key === 'd' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
+        setDuosDemo((on) => !on);
+        return;
+      }
+      if (k.liveChat) return;
       if (typing && key !== 'escape') return;
       if (k.inRoom) {
         if (key === 'escape' && roomExitRef.current) roomExitRef.current();
@@ -3570,6 +3587,18 @@ export default function App() {
               <span className="text-[10px] px-1.5 py-[1px] rounded-md bg-black/20 normal-case">{key}</span>
             </button>
           ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 mt-3 p-3 rounded-2xl" style={{ background: C.night }}>
+          <span>
+            <span className="flex items-center gap-2 text-[13px] font-black">
+              Demo mode
+              <span className="text-[10px] px-1.5 py-[1px] rounded-md bg-black/20">D</span>
+            </span>
+            <span className="block text-[12px] font-bold leading-snug mt-0.5" style={{ color: '#8FA3AD' }}>
+              Learner calls use a scripted partner. No mic or second device.
+            </span>
+          </span>
+          <Toggle on={duosDemo} onChange={setDuosDemo} label="Demo mode" />
         </div>
         <p className="text-[12px] font-bold mt-3 leading-snug" style={{ color: '#8FA3AD' }}>
           In a room: tap the floor (or use arrow keys) to walk, Space to say hi / join / merge. People join, merge and drift apart on their own.
