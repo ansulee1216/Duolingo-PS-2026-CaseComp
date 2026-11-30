@@ -18,6 +18,15 @@
     box-shadow: none !important;
   }
 
+  /* A real phone shows its own status bar */
+  .duos-active .duos-frame-wrap {
+    padding-top: 0 !important;
+  }
+
+  .duos-active .duos-statusbar {
+    display: none;
+  }
+
   .duos-active .connect-screen {
     border-radius: 0;
     clip-path: none !important;
