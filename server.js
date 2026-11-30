@@ -58,9 +58,15 @@ const files = {
   '/voice.js': ['voice.js', 'text/javascript'],
   '/lily.png': ['lily.png', 'image/png'],
   '/zari.png': ['zari.png', 'image/png'],
-  '/avatar-0.svg': ['avatar-0.svg', 'image/svg+xml'],
-  '/avatar-1.svg': ['avatar-1.svg', 'image/svg+xml'],
-  '/avatar-2.svg': ['avatar-2.svg', 'image/svg+xml'],
+  '/avatars/avatar-0.webp': ['avatars/avatar-0.webp', 'image/webp'],
+  '/avatars/avatar-1.webp': ['avatars/avatar-1.webp', 'image/webp'],
+  '/avatars/avatar-2.webp': ['avatars/avatar-2.webp', 'image/webp'],
+  '/avatars/avatar-3.webp': ['avatars/avatar-3.webp', 'image/webp'],
+  '/avatars/avatar-4.webp': ['avatars/avatar-4.webp', 'image/webp'],
+  '/avatars/avatar-5.webp': ['avatars/avatar-5.webp', 'image/webp'],
+  '/avatars/avatar-6.webp': ['avatars/avatar-6.webp', 'image/webp'],
+  '/avatars/avatar-7.webp': ['avatars/avatar-7.webp', 'image/webp'],
+  '/avatars/avatar-8.webp': ['avatars/avatar-8.webp', 'image/webp'],
 };
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);
 const send = (client, type, data = {}) => {
@@ -159,7 +165,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST') return json(res, {}, 404);
     const data = await body(req);
-    if (path === '/join' && /^(Lily|Zari|avatar:[0-2])$/.test(data.character)) {
+    if (path === '/join' && /^(Lily|Zari|avatar:[0-8])$/.test(data.character)) {
       return json(res, { id: join(data.character).id });
     }
     const client = clients.get(data.id);

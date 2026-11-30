@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import lilyIcon from './assets/lily-icon.png';
 import lilyFull from './assets/lily-full.png';
+import avatar0 from '../../public/avatars/avatar-0.webp';
+import avatar1 from '../../public/avatars/avatar-1.webp';
+import avatar2 from '../../public/avatars/avatar-2.webp';
+import avatar3 from '../../public/avatars/avatar-3.webp';
+import avatar4 from '../../public/avatars/avatar-4.webp';
+import avatar5 from '../../public/avatars/avatar-5.webp';
+import avatar6 from '../../public/avatars/avatar-6.webp';
+import avatar7 from '../../public/avatars/avatar-7.webp';
+import avatar8 from '../../public/avatars/avatar-8.webp';
 import {
   Mic,
   MicOff,
@@ -331,113 +340,26 @@ const LilyAvatarSVG = ({ isSpeaking = false, isCardIcon = false }) => (
   </div>
 );
 
-const AVATAR_BG = ['#FDF0A6', '#D7FFB8', '#DDF4FF'];
+// Learner avatars: square portraits on flat backgrounds. AVATAR_BG is each
+// portrait's own background color, so frames of any shape blend into the art.
+const AVATAR_SRC = [avatar0, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7, avatar8];
+const AVATAR_BG = ['#FDF1B0', '#4B4B4B', '#EFE1FC', '#8B6AC7', '#C564A4', '#3660A8', '#FDF1B0', '#D2FBE8', '#E5E5E5'];
 
-const PeerAvatarSVG = ({ preset = 0, isSpeaking = false, viewBox }) => {
-  const vb = viewBox || '0 0 280 320';
-  const par = viewBox ? 'xMidYMid slice' : 'xMidYMid meet';
-  const mouth = (cx, cy, fill) =>
-    isSpeaking ? (
-      <ellipse cx={cx} cy={cy} rx="9" ry="11" fill={fill}>
-        <animate attributeName="ry" values="4;12;5;11;4" dur="0.22s" repeatCount="indefinite" />
-      </ellipse>
-    ) : (
-      <circle cx={cx} cy={cy} r="8" fill={fill} />
-    );
-
-  if (preset === 0) {
-    return (
-      <svg className="w-full h-full select-none" viewBox={vb} preserveAspectRatio={par} fill="none">
-        <rect width="280" height="320" fill="#FDF0A6" />
-        <g className={isSpeaking ? 'duo-talk' : ''}>
-          <g fill="#333333">
-            <circle cx="140" cy="70" r="46" />
-            <circle cx="95" cy="84" r="42" />
-            <circle cx="185" cy="84" r="42" />
-            <circle cx="68" cy="126" r="39" />
-            <circle cx="212" cy="126" r="39" />
-            <circle cx="64" cy="174" r="36" />
-            <circle cx="216" cy="174" r="36" />
-            <circle cx="84" cy="212" r="30" />
-            <circle cx="196" cy="212" r="30" />
-            <circle cx="140" cy="135" r="72" />
-          </g>
-          <path d="M72 320 L92 240 Q140 234 188 240 L208 320 Z" fill="#EFEFEF" />
-          <rect x="98" y="216" width="84" height="32" rx="10" fill="#EFEFEF" />
-          <circle cx="76" cy="166" r="18" fill="#D5906C" />
-          <circle cx="204" cy="166" r="18" fill="#D5906C" />
-          <circle cx="77" cy="187" r="17" stroke="#F7EDE2" strokeWidth="6" fill="none" />
-          <circle cx="203" cy="187" r="17" stroke="#F7EDE2" strokeWidth="6" fill="none" />
-          <rect x="82" y="106" width="116" height="120" rx="34" fill="#D5906C" />
-          <rect x="108" y="130" width="29" height="41" rx="14.5" fill="#FFFFFF" />
-          <rect x="143" y="130" width="29" height="41" rx="14.5" fill="#FFFFFF" />
-          <rect x="118" y="140" width="14" height="24" rx="7" fill="#1E78D6" />
-          <circle cx="117" cy="149" r="5" fill="#FFFFFF" />
-          <rect x="153" y="140" width="14" height="24" rx="7" fill="#1E78D6" />
-          <circle cx="152" cy="149" r="5" fill="#FFFFFF" />
-          <path d="M140 163 C135 172, 131 183, 140 183 C149 183, 145 172, 140 163 Z" fill="#8F5136" />
-          {mouth(152, 197, '#6E261E')}
-          <path d="M154 210 Q165 209 167 197" stroke="#B87352" strokeWidth="4" strokeLinecap="round" fill="none" />
-        </g>
-      </svg>
-    );
-  }
-
-  if (preset === 1) {
-    return (
-      <svg className="w-full h-full select-none" viewBox={vb} preserveAspectRatio={par} fill="none">
-        <rect width="280" height="320" fill="#D7FFB8" />
-        <g className={isSpeaking ? 'duo-talk' : ''}>
-          <path d="M64 320 L84 242 Q140 234 196 242 L216 320 Z" fill="#1CB0F6" />
-          <rect x="94" y="218" width="92" height="30" rx="14" fill="#1899D6" />
-          <circle cx="76" cy="166" r="18" fill="#F3C19D" />
-          <circle cx="204" cy="166" r="18" fill="#F3C19D" />
-          <rect x="82" y="108" width="116" height="118" rx="34" fill="#F3C19D" />
-          <path d="M78 132 C78 72, 202 72, 202 132 L198 116 L82 116 Z" fill="#FF4B4B" />
-          <rect x="74" y="96" width="132" height="26" rx="13" fill="#EA2B2B" />
-          <circle cx="140" cy="68" r="16" fill="#FF4B4B" />
-          <rect x="108" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
-          <rect x="144" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
-          <rect x="118" y="142" width="13" height="23" rx="6.5" fill="#58CC02" />
-          <circle cx="117" cy="151" r="4.5" fill="#FFFFFF" />
-          <rect x="154" y="142" width="13" height="23" rx="6.5" fill="#58CC02" />
-          <circle cx="153" cy="151" r="4.5" fill="#FFFFFF" />
-          <circle cx="122" cy="152" r="22" stroke="#333333" strokeWidth="5" fill="none" />
-          <circle cx="158" cy="152" r="22" stroke="#333333" strokeWidth="5" fill="none" />
-          <line x1="144" y1="152" x2="136" y2="152" stroke="#333333" strokeWidth="5" />
-          <path d="M140 164 C135 173, 131 184, 140 184 C149 184, 145 173, 140 164 Z" fill="#C68B63" />
-          {mouth(148, 198, '#6E261E')}
-          <path d="M150 210 Q161 209 163 198" stroke="#C68B63" strokeWidth="4" strokeLinecap="round" fill="none" />
-        </g>
-      </svg>
-    );
-  }
-
-  return (
-    <svg className="w-full h-full select-none" viewBox={vb} preserveAspectRatio={par} fill="none">
-      <rect width="280" height="320" fill="#DDF4FF" />
-      <g className={isSpeaking ? 'duo-talk' : ''}>
-        <path d="M68 320 L88 242 Q140 234 192 242 L212 320 Z" fill="#FFC800" />
-        <rect x="98" y="218" width="84" height="30" rx="12" fill="#E5A400" />
-        <circle cx="76" cy="166" r="18" fill="#B9764F" />
-        <circle cx="204" cy="166" r="18" fill="#B9764F" />
-        <rect x="82" y="108" width="116" height="118" rx="34" fill="#B9764F" />
-        <path d="M74 128 C70 68, 210 68, 206 128 C180 102, 110 102, 74 128 Z" fill="#222222" />
-        <circle cx="115" cy="86" r="24" fill="#222222" />
-        <circle cx="160" cy="84" r="26" fill="#222222" />
-        <rect x="108" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
-        <rect x="144" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
-        <rect x="118" y="142" width="13" height="23" rx="6.5" fill="#3B2314" />
-        <circle cx="117" cy="151" r="4.5" fill="#FFFFFF" />
-        <rect x="154" y="142" width="13" height="23" rx="6.5" fill="#3B2314" />
-        <circle cx="153" cy="151" r="4.5" fill="#FFFFFF" />
-        <path d="M140 163 C135 172, 131 183, 140 183 C149 183, 145 172, 140 163 Z" fill="#7A4528" />
-        {mouth(150, 197, '#4A1812')}
-        <path d="M152 210 Q163 209 165 197" stroke="#8A5232" strokeWidth="4" strokeLinecap="round" fill="none" />
-      </g>
-    </svg>
-  );
-};
+// crop zooms to the face for small round tokens; contain keeps the whole
+// portrait visible on wide stages (the matching background hides the edges).
+const PeerAvatar = ({ preset = 0, isSpeaking = false, crop = false, contain = false }) => (
+  <div className="w-full h-full overflow-hidden select-none" style={{ background: AVATAR_BG[preset] }}>
+    <div className={`w-full h-full ${isSpeaking ? 'avatar-talk' : ''}`}>
+      <img
+        src={AVATAR_SRC[preset]}
+        alt=""
+        draggable={false}
+        className={`w-full h-full ${contain ? 'object-contain object-bottom' : 'object-cover'}`}
+        style={crop ? { transform: 'scale(1.55)', transformOrigin: '50% 36%' } : undefined}
+      />
+    </div>
+  </div>
+);
 
 /* ==========================================================================
    CONVERSATION CONTENT
@@ -524,7 +446,7 @@ const COURSES = [
         name: 'Diego',
         country: 'Argentina',
         level: 'Native speaker',
-        preset: 2,
+        preset: 7,
         voice: { pitch: 0.8, rate: 1.0 },
         greeting: '¡Che, qué tal! Qué copado conectar en vivo. ¿De dónde sos?',
         topics: [
@@ -570,7 +492,7 @@ const COURSES = [
         name: 'Kenji',
         country: 'Japan',
         level: 'Native speaker',
-        preset: 1,
+        preset: 5,
         voice: { pitch: 0.9, rate: 1.0 },
         greeting: 'ヤッホー！ライブで話せて嬉しいよ。最近どう？ (Yahho! Great to talk live. How have you been?)',
         topics: [
@@ -590,7 +512,7 @@ const COURSES = [
         name: 'Sora',
         country: 'Japan',
         level: 'Native speaker',
-        preset: 0,
+        preset: 4,
         voice: { pitch: 1.2, rate: 1.0 },
         greeting: 'まいど！大阪からやで。気軽にしゃべろう！ (Hey from Osaka! Let\'s chat casually!)',
         topics: [
@@ -630,7 +552,7 @@ const COURSES = [
         name: 'Lin',
         country: 'Taiwan',
         level: 'Native speaker',
-        preset: 0,
+        preset: 3,
         voice: { pitch: 1.15, rate: 1.0 },
         greeting: '哈啰！很高兴跟你连线练习中文，你今天过得怎么样？ (Hi! How is your day going?)',
         topics: [
@@ -755,6 +677,9 @@ const STYLES = `
 
   @keyframes duoTalk { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
   .duo-talk { animation: duoTalk .45s ease-in-out infinite; transform-box: fill-box; }
+  .avatar-talk { animation: duoTalk .45s ease-in-out infinite; }
+  .avatar-choice { transition: transform 160ms cubic-bezier(.23,1,.32,1), border-color 200ms ease, box-shadow 200ms ease; }
+  .avatar-choice:active { transform: scale(.94); }
   @keyframes popIn { from { transform: scale(.94); opacity: 0 } to { transform: scale(1); opacity: 1 } }
   .pop-in { animation: popIn .22s cubic-bezier(.23,1,.32,1) both; }
   @keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
@@ -784,8 +709,9 @@ const STYLES = `
 
   @media (prefers-reduced-motion: reduce) {
     .pop-in, .rise-in, .slide-up { animation-name: fadeIn; }
-    .duo-talk, .floaty, .ring-pulse, .speak-ring, .twinkle, .flicker, .eq-bar, .animate-ping { animation: none !important; }
+    .duo-talk, .avatar-talk, .floaty, .ring-pulse, .speak-ring, .twinkle, .flicker, .eq-bar, .animate-ping { animation: none !important; }
     .duo-btn, .duo-card-press, .duo-chip { transition-property: filter, color, background-color; }
+    .avatar-choice:active { transform: none; }
   }
 `;
 
@@ -873,122 +799,16 @@ const LEVELS = [
   { id: 'advanced', label: 'Advanced', sub: 'I can talk about most things', color: C.beetle, bars: 3 }
 ];
 
-const shade = (hex, amt) => {
-  const n = parseInt(hex.slice(1), 16);
-  const c = (v) => Math.max(0, Math.min(255, v));
-  const r = c((n >> 16) + amt);
-  const g = c(((n >> 8) & 255) + amt);
-  const b = c((n & 255) + amt);
-  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-};
-
-// Parametric avatar in the same visual style as the peer avatars
-const BuddyAvatarSVG = ({ look, isSpeaking = false, viewBox = '0 0 280 320', fit = 'meet' }) => {
-  const { bg, skin, hair, hairColor: hc, shirt, collar, eye } = look;
-  const nose = shade(skin, -70);
-  const crease = shade(skin, -40);
-  const back = {
-    bob: <rect x="62" y="92" width="156" height="150" rx="64" fill={hc} />,
-    long: <path d="M66 140 C60 66, 220 66, 214 140 L224 266 Q140 284 56 266 Z" fill={hc} />,
-    puffs: (
-      <>
-        <circle cx="74" cy="100" r="40" fill={hc} />
-        <circle cx="206" cy="100" r="40" fill={hc} />
-      </>
-    ),
-    bun: <circle cx="140" cy="70" r="30" fill={hc} />
-  }[hair];
-  const front = {
-    short: <path d="M80 146 C72 78, 208 78, 200 146 C186 116, 94 116, 80 146 Z" fill={hc} />,
-    bob: <path d="M82 152 C78 90, 202 90, 198 152 L198 132 C168 114 112 114 82 132 Z" fill={hc} />,
-    bun: <path d="M82 142 C80 88, 200 88, 198 142 C176 116, 104 116, 82 142 Z" fill={hc} />,
-    puffs: <path d="M82 142 C80 92, 200 92, 198 142 C176 120, 104 120, 82 142 Z" fill={hc} />,
-    swoop: (
-      <>
-        <path d="M76 142 C70 72, 210 68, 204 134 C176 102, 112 104, 76 142 Z" fill={hc} />
-        <circle cx="170" cy="90" r="26" fill={hc} />
-      </>
-    ),
-    long: <path d="M82 148 C80 88, 200 88, 198 148 C170 110, 120 106, 82 148 Z" fill={hc} />,
-    beanie: (
-      <>
-        <path d="M78 132 C78 66, 202 66, 202 132 Z" fill={hc} />
-        <rect x="74" y="110" width="132" height="26" rx="13" fill={shade(hc, -35)} />
-        <circle cx="140" cy="62" r="15" fill={shade(hc, -35)} />
-      </>
-    )
-  }[hair];
-  return (
-    <svg className="w-full h-full select-none" viewBox={viewBox} preserveAspectRatio={`xMidYMid ${fit}`} fill="none">
-      <rect width="280" height="320" fill={bg} />
-      <g className={isSpeaking ? 'duo-talk' : ''}>
-        {back}
-        <path d="M68 320 L88 242 Q140 234 192 242 L212 320 Z" fill={shirt} />
-        <rect x="98" y="218" width="84" height="30" rx="12" fill={collar} />
-        <circle cx="76" cy="166" r="18" fill={skin} />
-        <circle cx="204" cy="166" r="18" fill={skin} />
-        <rect x="82" y="108" width="116" height="118" rx="34" fill={skin} />
-        {front}
-        <rect x="108" y="134" width="28" height="40" rx="14" fill="#FFFFFF" />
-        <rect x="144" y="134" width="28" height="40" rx="14" fill="#FFFFFF" />
-        <rect x="118" y="144" width="13" height="23" rx="6.5" fill={eye} />
-        <circle cx="117" cy="153" r="4.5" fill="#FFFFFF" />
-        <rect x="154" y="144" width="13" height="23" rx="6.5" fill={eye} />
-        <circle cx="153" cy="153" r="4.5" fill="#FFFFFF" />
-        <path d="M140 165 C135 174, 131 185, 140 185 C149 185, 145 174, 140 165 Z" fill={nose} />
-        {isSpeaking ? (
-          <ellipse cx="148" cy="199" rx="9" ry="11" fill="#6E261E">
-            <animate attributeName="ry" values="4;12;5;11;4" dur="0.22s" repeatCount="indefinite" />
-          </ellipse>
-        ) : (
-          <circle cx="148" cy="199" r="8" fill="#6E261E" />
-        )}
-        <path d="M150 211 Q161 210 163 199" stroke={crease} strokeWidth="4" strokeLinecap="round" fill="none" />
-      </g>
-    </svg>
-  );
-};
-
-const HEAD_CROP = '56 44 168 176';
-const AvatarArt = ({ person, isSpeaking = false, crop = false }) =>
-  person.preset != null ? (
-    <PeerAvatarSVG preset={person.preset} isSpeaking={isSpeaking} viewBox={crop ? HEAD_CROP : undefined} />
-  ) : (
-    <BuddyAvatarSVG look={person.look} isSpeaking={isSpeaking} viewBox={crop ? HEAD_CROP : undefined} fit={crop ? 'slice' : 'meet'} />
-  );
-
 const ROSTER = [
   { id: 'maya', name: 'Maya', preset: 0, ring: '#FFC800', native: 'ES', learning: { EN: 'intermediate' } },
   { id: 'mateo', name: 'Mateo', preset: 1, ring: '#58CC02', native: 'ES', learning: { EN: 'beginner', ZH: 'beginner' } },
-  { id: 'diego', name: 'Diego', preset: 2, ring: '#1CB0F6', native: 'ES', learning: { JA: 'intermediate' } },
-  {
-    id: 'kenji', name: 'Kenji', ring: '#58CC02', native: 'JA', learning: { ES: 'intermediate', EN: 'advanced' },
-    look: { bg: '#FFE7D1', skin: '#F1C79A', hair: 'short', hairColor: '#2B2B2B', shirt: '#58CC02', collar: '#58A700', eye: '#3B2314' }
-  },
-  {
-    id: 'sora', name: 'Sora', ring: '#FF86D0', native: 'JA', learning: { ZH: 'beginner' },
-    look: { bg: '#F6E7FF', skin: '#F6D3B8', hair: 'bob', hairColor: '#5A3A22', shirt: '#FF86D0', collar: '#E46BB8', eye: '#3B2314' }
-  },
-  {
-    id: 'lin', name: 'Lin', ring: '#CE82FF', native: 'ZH', learning: { ES: 'beginner', EN: 'advanced' },
-    look: { bg: '#FFF4CC', skin: '#F3CBA8', hair: 'bun', hairColor: '#1F1F1F', shirt: '#CE82FF', collar: '#A568CC', eye: '#2B1B12' }
-  },
-  {
-    id: 'amara', name: 'Amara', ring: '#FF9600', native: 'EN', learning: { ES: 'advanced', JA: 'beginner' },
-    look: { bg: '#DDF4FF', skin: '#8D5524', hair: 'puffs', hairColor: '#1B1B1B', shirt: '#FF9600', collar: '#E07F00', eye: '#2B1B12' }
-  },
-  {
-    id: 'leo', name: 'Léo', ring: '#2B70C9', native: 'FR', learning: { ES: 'beginner', ZH: 'intermediate' },
-    look: { bg: '#E5F8D8', skin: '#F2C6A0', hair: 'swoop', hairColor: '#C77B30', shirt: '#2B70C9', collar: '#1F5AA6', eye: '#2E6B3A' }
-  },
-  {
-    id: 'priya', name: 'Priya', ring: '#1CB0F6', native: 'EN', learning: { JA: 'intermediate', ES: 'beginner', ZH: 'beginner' },
-    look: { bg: '#FFE5E5', skin: '#B97A56', hair: 'long', hairColor: '#1A1110', shirt: '#1CB0F6', collar: '#1899D6', eye: '#2B1B12' }
-  },
-  {
-    id: 'jun', name: 'Jun', ring: '#FFC800', native: 'KO', learning: { ZH: 'advanced', ES: 'intermediate', JA: 'advanced' },
-    look: { bg: '#EDEDED', skin: '#F0C8A0', hair: 'beanie', hairColor: '#FFC800', shirt: '#4B4B4B', collar: '#333333', eye: '#2B1B12' }
-  }
+  { id: 'diego', name: 'Diego', preset: 7, ring: '#1CB0F6', native: 'ES', learning: { JA: 'intermediate' } },
+  { id: 'kenji', name: 'Kenji', preset: 5, ring: '#58CC02', native: 'JA', learning: { ES: 'intermediate', EN: 'advanced' } },
+  { id: 'sora', name: 'Sora', preset: 4, ring: '#FF86D0', native: 'JA', learning: { ZH: 'beginner' } },
+  { id: 'lin', name: 'Lin', preset: 3, ring: '#CE82FF', native: 'ZH', learning: { ES: 'beginner', EN: 'advanced' } },
+  { id: 'amara', name: 'Amara', preset: 2, ring: '#FF9600', native: 'EN', learning: { ES: 'advanced', JA: 'beginner' } },
+  { id: 'margot', name: 'Margot', preset: 6, ring: '#2B70C9', native: 'FR', learning: { ES: 'beginner', ZH: 'intermediate' } },
+  { id: 'priya', name: 'Priya', preset: 8, ring: '#1CB0F6', native: 'EN', learning: { JA: 'intermediate', ES: 'beginner', ZH: 'beginner' } }
 ];
 
 const ROOM_LINES = {
@@ -1482,7 +1302,11 @@ const initWorld = (members) => {
 function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, level, exitRef, onExit }) {
   const code = course.code;
   const lines = ROOM_LINES[code];
-  const members = useMemo(() => ROSTER.filter((p) => p.native === code || p.learning[code]), [code]);
+  // You already wear one of the portraits, so its owner sits this room out
+  const members = useMemo(
+    () => ROSTER.filter((p) => p.preset !== avatarPreset && (p.native === code || p.learning[code])),
+    [code, avatarPreset]
+  );
   const viewRef = useRef(null);
   const W = useRef(null);
   if (!W.current) W.current = initWorld(members);
@@ -2005,7 +1829,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
         <div style={{ position: 'absolute', left: 5, top: 38, width: 36, height: 12, borderRadius: '50%', background: 'rgba(60,35,20,.22)' }} />
         {speaking && <div className="speak-ring" style={{ position: 'absolute', inset: -6, borderRadius: '50%', border: `3px solid ${inMine ? C.feather : 'rgba(255,255,255,.8)'}` }} />}
         <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', border: `3px solid ${ring}`, background: '#fff', boxShadow: '0 3px 0 rgba(0,0,0,.15)' }}>
-          {isMe ? <PeerAvatarSVG preset={avatarPreset} isSpeaking={speaking} viewBox={HEAD_CROP} /> : <AvatarArt person={p} isSpeaking={speaking} crop />}
+          {isMe ? <PeerAvatar preset={avatarPreset} isSpeaking={speaking} crop /> : <PeerAvatar preset={p.preset} isSpeaking={speaking} crop />}
         </div>
         {!isMe && goodMatch(p) && (
           <div style={{ position: 'absolute', right: -6, top: -6, width: 20, height: 20, borderRadius: 10, background: C.bee, border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2097,7 +1921,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
     return (
       <div key={p.id} className="flex items-center gap-2.5">
         <div style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden', border: `3px solid ${p.ring}`, flexShrink: 0 }}>
-          <AvatarArt person={p} crop />
+          <PeerAvatar preset={p.preset} crop />
         </div>
         <div style={{ minWidth: 0 }}>
           <div className="flex items-center gap-1.5">
@@ -2255,7 +2079,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                 >
                   <div style={{ position: 'relative', width: 50, height: 50 }}>
                     <div style={{ width: 50, height: 50, borderRadius: 25, overflow: 'hidden', border: `3px solid ${p.ring}` }}>
-                      <AvatarArt person={p} crop />
+                      <PeerAvatar preset={p.preset} crop />
                     </div>
                     {goodMatch(p) && (
                       <span style={{ position: 'absolute', right: -3, top: -3, width: 18, height: 18, borderRadius: 9, background: C.bee, border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -2313,7 +2137,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                         zIndex: 10 - i
                       }}
                     >
-                      <AvatarArt person={p} crop />
+                      <PeerAvatar preset={p.preset} crop />
                     </div>
                   );
                 })}
@@ -3074,7 +2898,7 @@ export default function App() {
     <div className={`duo-card ${compact ? 'p-3' : 'p-3.5'}`}>
       <div className="flex items-center gap-3">
         <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0" style={{ background: AVATAR_BG[avatarPreset] }}>
-          <PeerAvatarSVG preset={avatarPreset} />
+          <PeerAvatar preset={avatarPreset} />
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-black" style={{ color: C.eel }}>
@@ -3152,10 +2976,10 @@ export default function App() {
         <div className="flex items-center gap-3.5">
           <div className="relative w-[76px] h-[76px] shrink-0">
             <div className="absolute left-0 top-0 w-[54px] h-[54px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
-              <PeerAvatarSVG preset={0} />
+              <PeerAvatar preset={0} />
             </div>
             <div className="absolute right-0 bottom-0 w-[54px] h-[54px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[1] }}>
-              <PeerAvatarSVG preset={1} />
+              <PeerAvatar preset={1} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
@@ -3204,7 +3028,7 @@ export default function App() {
             { p: ROSTER[6], x: 214, y: 50 }
           ].map(({ p, x, y }) => (
             <div key={p.id} style={{ position: 'absolute', left: x, top: y, width: 34, height: 34, borderRadius: 17, overflow: 'hidden', border: `3px solid ${p.ring}`, background: '#fff' }}>
-              <AvatarArt person={p} crop />
+              <PeerAvatar preset={p.preset} crop />
             </div>
           ))}
           <div style={{ position: 'absolute', left: 230, top: 18, background: '#fff', borderRadius: 10, padding: '2px 7px', fontSize: 11, fontWeight: 900, color: C.eel, border: `2px solid ${C.swan}` }}>¡Hola!</div>
@@ -3359,7 +3183,7 @@ export default function App() {
     <div className="px-4 pt-4 pb-6 space-y-4">
       <div className="flex items-center gap-4">
         <div className="w-24 h-24 rounded-3xl overflow-hidden border-2" style={{ borderColor: C.swan, background: AVATAR_BG[avatarPreset] }}>
-          <PeerAvatarSVG preset={avatarPreset} />
+          <PeerAvatar preset={avatarPreset} />
         </div>
         <div>
           <div className="text-[22px] font-black" style={{ color: C.eel }}>
@@ -3415,22 +3239,22 @@ export default function App() {
 
         {/* Avatar picker */}
         <div className="flex items-center gap-4 mt-4">
-          <div className="w-[88px] h-[100px] rounded-2xl overflow-hidden border-2 shrink-0" style={{ borderColor: C.swan, background: AVATAR_BG[avatarPreset] }}>
-            <PeerAvatarSVG preset={avatarPreset} />
+          <div className="w-[88px] h-[88px] rounded-2xl overflow-hidden border-2 shrink-0" style={{ borderColor: C.swan, background: AVATAR_BG[avatarPreset] }}>
+            <PeerAvatar preset={avatarPreset} />
           </div>
           <div className="flex-1">
             <div className="text-[15px] font-black" style={{ color: C.eel }}>
               Avatar
             </div>
-            <div className="flex gap-2 mt-1.5">
-              {[0, 1, 2].map((p) => (
+            <div className="grid grid-cols-5 gap-1.5 mt-1.5">
+              {AVATAR_SRC.map((_, p) => (
                 <button
                   key={p}
                   onClick={() => {
                     playDuoSound('pop');
                     setAvatarPreset(p);
                   }}
-                  className="w-[52px] h-[52px] rounded-xl overflow-hidden border-2 transition-colors duration-200"
+                  className="avatar-choice aspect-square rounded-xl overflow-hidden border-2"
                   style={{
                     borderColor: avatarPreset === p ? C.macaw : C.swan,
                     boxShadow: avatarPreset === p ? `0 0 0 2px ${C.iguana}` : 'none',
@@ -3438,7 +3262,7 @@ export default function App() {
                   }}
                   aria-label={`Avatar ${p + 1}`}
                 >
-                  <PeerAvatarSVG preset={p} />
+                  <PeerAvatar preset={p} />
                 </button>
               ))}
             </div>
@@ -3759,16 +3583,16 @@ export default function App() {
           )}
           {matched ? (
             <div className="flex items-center pop-in">
-              <div className="w-28 h-32 rounded-3xl overflow-hidden border-4 border-white -rotate-6 relative z-10" style={{ background: AVATAR_BG[avatarPreset] }}>
-                <PeerAvatarSVG preset={avatarPreset} />
+              <div className="w-28 h-28 rounded-3xl overflow-hidden border-4 border-white -rotate-6 relative z-10" style={{ background: AVATAR_BG[avatarPreset] }}>
+                <PeerAvatar preset={avatarPreset} />
               </div>
-              <div className="w-28 h-32 rounded-3xl overflow-hidden border-4 -ml-5 rotate-6" style={{ borderColor: C.feather, background: AVATAR_BG[peer.preset] }}>
-                <PeerAvatarSVG preset={peer.preset} />
+              <div className="w-28 h-28 rounded-3xl overflow-hidden border-4 -ml-5 rotate-6" style={{ borderColor: C.feather, background: AVATAR_BG[peer.preset] }}>
+                <PeerAvatar preset={peer.preset} />
               </div>
             </div>
           ) : (
-            <div className="relative w-28 h-32 rounded-3xl overflow-hidden border-4 border-white" style={{ background: AVATAR_BG[avatarPreset] }}>
-              <PeerAvatarSVG preset={avatarPreset} />
+            <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-4 border-white" style={{ background: AVATAR_BG[avatarPreset] }}>
+              <PeerAvatar preset={avatarPreset} />
             </div>
           )}
         </div>
@@ -3831,7 +3655,7 @@ export default function App() {
             {isLily ? (
               <LilyAvatarSVG isSpeaking={partnerSpeaking} />
             ) : (
-              <PeerAvatarSVG preset={peer.preset} isSpeaking={partnerSpeaking} />
+              <PeerAvatar preset={peer.preset} isSpeaking={partnerSpeaking} contain />
             )}
           </div>
         </div>
@@ -3895,14 +3719,14 @@ export default function App() {
               background: faceVisible ? '#2A3A42' : AVATAR_BG[avatarPreset]
             }}
           >
-            <div className="relative" style={{ height: 84 }}>
+            <div className="relative" style={{ height: 70 }}>
               {faceVisible ? (
                 <div className="w-full h-full flex flex-col items-center justify-center text-white">
                   <Video className="w-6 h-6" />
                   <span className="font-black uppercase mt-1" style={{ fontSize: 9 }}>Camera on</span>
                 </div>
               ) : (
-                <PeerAvatarSVG preset={avatarPreset} isSpeaking={meSpeaking} />
+                <PeerAvatar preset={avatarPreset} isSpeaking={meSpeaking} />
               )}
             </div>
             <div className="bg-white px-1 py-0.5 flex items-center justify-center gap-1 font-black uppercase" style={{ color: C.wolf, fontSize: 9 }}>
@@ -4082,8 +3906,8 @@ export default function App() {
     return (
       <div className="absolute inset-0 z-30 bg-white flex flex-col items-center px-6 fade-in">
         <div className="mt-[110px] relative">
-          <div className="w-36 h-40 rounded-[32px] overflow-hidden border-4 pop-in" style={{ borderColor: isLily ? C.beetle : C.feather, background: isLily ? '#E6DEFF' : AVATAR_BG[peer.preset] }}>
-            {isLily ? <LilyAvatarSVG isCardIcon /> : <PeerAvatarSVG preset={peer.preset} />}
+          <div className="w-36 h-36 rounded-[32px] overflow-hidden border-4 pop-in" style={{ borderColor: isLily ? C.beetle : C.feather, background: isLily ? '#E6DEFF' : AVATAR_BG[peer.preset] }}>
+            {isLily ? <LilyAvatarSVG isCardIcon /> : <PeerAvatar preset={peer.preset} />}
           </div>
         </div>
         <h2 className="text-[28px] font-black mt-6 text-center" style={{ color: C.bee, textShadow: `0 2px 0 ${C.beeDark}33` }}>

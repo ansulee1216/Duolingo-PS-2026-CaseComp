@@ -1,8 +1,8 @@
 const $ = id => document.getElementById(id);
-// Call identity handed over by Duo Talk (?avatar=0-2&voice=real|bright|warm|deep).
+// Call identity handed over by Duo Talk (?avatar=0-8&voice=real|bright|warm|deep).
 // Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
 const params = new URLSearchParams(location.search);
-let preset = /^[0-2]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
+let preset = /^[0-8]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
 const VOICES = {
   real: { ratio: 1, label: 'Your real voice', hears: 'your real voice' },
   bright: { ratio: 1.25, label: 'Bright synthetic voice', hears: 'your bright synthetic voice' },
@@ -12,7 +12,7 @@ const VOICES = {
 let ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
 let own = 'avatar:' + preset;
 const isOwn = c => c.startsWith('avatar:');
-const art = c => isOwn(c) ? `/avatar-${c.slice(7)}.svg` : `/${c.toLowerCase()}.png`;
+const art = c => isOwn(c) ? `/avatars/avatar-${c.slice(7)}.webp` : `/${c.toLowerCase()}.png`;
 const kind = c => isOwn(c) ? 'own' : c.toLowerCase();
 const ratio = c => isOwn(c) ? ownVoice.ratio : c === 'Lily' ? .82 : 1.22;
 const hears = () => `Connected. Your partner hears ${isOwn(character) ? ownVoice.hears : character + '’s voice'}.`;
@@ -316,7 +316,7 @@ function resetLobby() {
 }
 function showIdentity() {
   $('own-art').src = art(own);
-  document.documentElement.style.setProperty('--own-bg', ['#FDF0A6', '#D7FFB8', '#DDF4FF'][preset]);
+  document.documentElement.style.setProperty('--own-bg', ['#FDF1B0', '#4B4B4B', '#EFE1FC', '#8B6AC7', '#C564A4', '#3660A8', '#FDF1B0', '#D2FBE8', '#E5E5E5'][preset]);
   $('own-voice').textContent = ownVoice.label;
   document.querySelector('.character.own').dataset.character = own;
 }
@@ -390,7 +390,7 @@ if (embedded) {
   };
   window.addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== window.parent || data?.type !== 'character-chat:identity') return;
-    if (!/^[0-2]$/.test(String(data.avatar)) || !Object.hasOwn(VOICES, data.voice)) return;
+    if (!/^[0-8]$/.test(String(data.avatar)) || !Object.hasOwn(VOICES, data.voice)) return;
     if (session && active(session)) return; // never swap identity mid-search or mid-call
     const wasOwn = isOwn(character);
     preset = String(data.avatar);

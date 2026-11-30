@@ -10,4 +10,6 @@ export default defineConfig(({ command }) => ({
     designTool(),
   ],
   build: { assetsInlineLimit: 100000000 },
+  // Avatar portraits live in the repo-level public/ folder, shared with the Duos page
+  server: { fs: { allow: ['..'] } },
 }));
