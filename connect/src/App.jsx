@@ -2798,23 +2798,49 @@ export default function App() {
     </div>
   );
 
+  const StatIcon = {
+    streak: (
+      <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1.5c.6 3.2 2.6 4.9 4.6 7 1.9 2 3.4 4.2 3.4 7.3 0 4.5-3.6 7.7-8 7.7s-8-3.2-8-7.7c0-2.6 1.1-4.6 2.6-6.2.4 1.6 1.2 2.7 2.4 3.2-.5-4.6 1.4-8.6 3-11.3z" fill={C.fox} />
+        <path d="M11 12.2c1.6 1.6 3.4 3 3.4 5.3A3.4 3.4 0 0111 21a3.4 3.4 0 01-3.4-3.5c0-2.3 1.8-3.7 3.4-5.3z" fill={C.bee} />
+      </svg>
+    ),
+    gem: (
+      <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1l9.5 5.5v11L11 23 1.5 17.5v-11z" fill={C.macaw} />
+        <path d="M11 1l9.5 5.5L11 12 1.5 6.5z" fill="#4FC8FF" />
+        <path d="M11 12l9.5-5.5v11L11 23z" fill={C.macawDark} />
+        <path d="M5 7.4l3.4-2" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" opacity=".85" />
+      </svg>
+    ),
+    energy: (
+      <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
+        <rect x="1" y="2" width="21" height="16" rx="4.5" fill="#FF86D0" />
+        <rect x="22.5" y="7" width="2.5" height="6" rx="1.2" fill="#FF86D0" />
+        <path d="M12.8 4.5L7.6 11h3.6l-1.4 4.5L15.4 9h-3.7z" fill="#fff" />
+      </svg>
+    )
+  };
+
   const TopStats = () => (
-    <header className="pt-[54px] px-4 pb-2.5 flex items-center justify-between bg-white border-b-2 shrink-0" style={{ borderColor: C.swan }}>
+    <header className="pt-[54px] px-5 pb-2 flex items-center justify-between bg-white shrink-0">
       <button
         onClick={() => switchCourse((courseIdx + 1) % COURSES.length)}
-        className="flex items-center gap-1.5 px-2 py-1 rounded-xl hover:bg-[#F7F7F7] transition"
+        className="flex items-center rounded-lg transition-opacity duration-200 hover:opacity-80"
         title="Switch course"
       >
-        <span className="text-[22px] leading-none">{course.flag}</span>
+        <span className="w-[30px] h-[22px] rounded-[6px] overflow-hidden flex items-center justify-center text-[30px] leading-none border-2" style={{ borderColor: C.swan }}>
+          {course.flag}
+        </span>
       </button>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.fox }}>
-        <Flame className="w-5 h-5" fill={C.fox} strokeWidth={0} /> 365
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: C.fox }}>
+        {StatIcon.streak} 365
       </span>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.macaw }}>
-        <Gem className="w-5 h-5" fill={C.macaw} strokeWidth={0} /> 1,420
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: C.macaw }}>
+        {StatIcon.gem} 1,420
       </span>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.cardinal }}>
-        <Heart className="w-5 h-5" fill={C.cardinal} strokeWidth={0} /> 5
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: '#FF86D0' }}>
+        {StatIcon.energy} 25
       </span>
     </header>
   );
@@ -2914,9 +2940,6 @@ export default function App() {
             <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
               Talk with Lily
             </h2>
-            <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-              Low-pressure practice. Real slang, natural speed, no judgment.
-            </p>
           </div>
         </div>
         <button
@@ -2955,9 +2978,6 @@ export default function App() {
             <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
               Talk with a real person
             </h2>
-            <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-              Get matched with a learner or native speaker. Your face stays hidden.
-            </p>
           </div>
         </div>
         <button
@@ -3052,14 +3072,21 @@ export default function App() {
     ];
     return (
       <div className="pb-6">
-        <div className="mx-4 mt-4 rounded-2xl p-4 text-white flex items-center justify-between" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
-          <div>
-            <div className="text-[12px] font-black uppercase tracking-wider opacity-90">Section 2, Unit 4</div>
-            <div className="text-[18px] font-black leading-tight">Order at a café</div>
+        <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-1">
+          <div className="rounded-2xl text-white flex items-stretch overflow-hidden" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
+            <div className="flex-1 px-4 py-3">
+              <div className="text-[13px] font-extrabold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,.7)' }}>Section 2, Unit 4</div>
+              <div className="text-[18px] font-extrabold leading-tight">Order at a café</div>
+            </div>
+            <button
+              onClick={() => showToast('Guidebook coming soon')}
+              className="w-[56px] flex items-center justify-center border-l-2 transition-colors duration-200 hover:bg-black/5"
+              style={{ borderColor: C.featherDark }}
+              title="Guidebook"
+            >
+              <BookOpen className="w-6 h-6" strokeWidth={2.75} />
+            </button>
           </div>
-          <span className="flex items-center gap-1.5 border-2 border-white/40 rounded-xl px-2.5 py-2 text-[12px] font-black uppercase">
-            <BookOpen className="w-4 h-4" /> Guidebook
-          </span>
         </div>
         <div className="flex flex-col items-center gap-5 pt-10">
           {nodes.map((n, i) => {
