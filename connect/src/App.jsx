@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { speak, stopSpeech as stopTts } from '../../public/tts.js';
 import lilyIcon from './assets/lily-icon.png';
 import lilyFull from './assets/lily-full.png';
 import avatar0 from '../../public/avatars/avatar-0.webp';
@@ -232,7 +233,7 @@ const playDuoSound = (type) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isCJK = (s) => /[぀-ヿ㐀-鿿]/.test(s);
 
-const speakLine = (text, { lang, pitch = 1, rate = 1 }) =>
+const speakLine = (text, { lang, pitch = 1, rate = 1, character }) =>
   new Promise((resolve) => {
     const clean = text.replace(/\([^)]*\)/g, '').replace(/["“”]/g, '').trim();
     const estimate = Math.min(9000, Math.max(1400, clean.length * (isCJK(clean) ? 190 : 62)));
@@ -245,33 +246,11 @@ const speakLine = (text, { lang, pitch = 1, rate = 1 }) =>
       const remaining = minMs - (Date.now() - started);
       setTimeout(resolve, Math.max(0, remaining));
     };
-    try {
-      if (!('speechSynthesis' in window)) throw new Error('no tts');
-      const synth = window.speechSynthesis;
-      synth.cancel();
-      const utter = new SpeechSynthesisUtterance(clean);
-      utter.lang = lang;
-      utter.pitch = pitch;
-      utter.rate = rate;
-      const voices = synth.getVoices();
-      const voice =
-        voices.find((v) => v.lang && v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase()) ||
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-      if (voice) utter.voice = voice;
-      utter.onend = finish;
-      utter.onerror = finish;
-      synth.speak(utter);
-      setTimeout(finish, estimate + 2500); // safety net if onend never fires
-    } catch (e) {
-      setTimeout(finish, estimate);
-    }
+    speak(clean, { lang, pitch, rate, character }).then(finish);
+    setTimeout(finish, estimate + 8000); // safety net if playback never reports the end
   });
 
-const stopSpeech = () => {
-  try {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  } catch (e) {}
-};
+const stopSpeech = stopTts;
 
 // Split "main text (romanization / translation)" into two display lines
 const splitSub = (text) => {
@@ -2215,7 +2194,7 @@ export default function App() {
     pushLine({ who: 'them', text, tip });
     if (tip) setStats((s) => ({ ...s, phrases: s.phrases + 1 }));
     setPartnerSpeaking(true);
-    const voice = who === 'lily' ? { pitch: 0.8, rate: 0.95 } : partnerVoice();
+    const voice = who === 'lily' ? { pitch: 0.8, rate: 0.95, character: 'lily' } : partnerVoice();
     await speakLine(text, { lang: course.speechLang, ...voice });
     if (callToken.current === token) setPartnerSpeaking(false);
   };

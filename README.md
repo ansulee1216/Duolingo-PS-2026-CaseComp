@@ -22,6 +22,16 @@ For automatic server restarts while editing, use the following command. Run `npm
 npm.cmd run dev
 ```
 
+## Neural voices (optional)
+
+Spoken lines use OpenAI's `gpt-4o-mini-tts` neural voices when the server has an API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
+
+```powershell
+$env:OPENAI_API_KEY='sk-...'
+```
+
+The key stays on the server: browsers request `/tts`, which picks a voice from each speaker's pitch (Bright, Warm, Deep, Lily, room participants) and caches repeated lines in memory. Set `OPENAI_TTS_MODEL` to use a different OpenAI speech model. [OpenAI text to speech](https://platform.openai.com/docs/guides/text-to-speech)
+
 ## Design tool (local only)
 
 `npm.cmd run design` starts the Vite dev server with an in-page design editor at [http://localhost:5173](http://localhost:5173). It also starts the Duos server on port 3001 behind it, so **Duos** works there too.

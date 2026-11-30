@@ -2,6 +2,8 @@ import http from 'node:http';
 import { createHmac, randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
+try { process.loadEnvFile(); } catch {} // optional .env (OPENAI_API_KEY, TURN_*, …)
+
 const clients = new Map();
 const demoPassword = process.env.DUOS_DEMO_PASSWORD;
 if (process.env.RENDER === 'true' && !demoPassword) {
@@ -56,6 +58,7 @@ const files = {
   '/connect-chat.css': ['connect-chat.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/voice.js': ['voice.js', 'text/javascript'],
+  '/tts.js': ['tts.js', 'text/javascript; charset=utf-8'],
   '/lily.png': ['lily.png', 'image/png'],
   '/zari.png': ['zari.png', 'image/png'],
   '/avatars/avatar-0.webp': ['avatars/avatar-0.webp', 'image/webp'],
@@ -69,6 +72,68 @@ const files = {
   '/avatars/avatar-8.webp': ['avatars/avatar-8.webp', 'image/webp'],
   '/avatars/avatar-9.webp': ['avatars/avatar-9.webp', 'image/webp'],
 };
+// Neural text-to-speech through OpenAI. Clients send the line, its language and
+// a pitch; the server picks a voice for that pitch so the key never leaves here.
+const ttsKey = process.env.OPENAI_API_KEY;
+const ttsModel = process.env.OPENAI_TTS_MODEL ?? 'gpt-4o-mini-tts';
+const ttsCache = new Map();
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+function ttsVoice(pitch, character) {
+  if (character === 'lily') return ['sage', 'Deadpan, dry and a little unimpressed, like a cool teenager, but still clear.'];
+  if (pitch < 0.7) return ['onyx', 'Deep, low and steady.'];
+  if (pitch < 0.9) return ['ash', 'Calm and relaxed, slightly low.'];
+  if (pitch < 1) return ['ballad', 'Gentle and thoughtful.'];
+  if (pitch < 1.15) return ['coral', 'Warm and friendly.'];
+  if (pitch < 1.3) return ['shimmer', 'Light and cheerful.'];
+  return ['nova', 'Bright, upbeat and youthful.'];
+}
+async function tts(res, params) {
+  const text = params.get('text')?.trim() ?? '';
+  const lang = params.get('lang') ?? '';
+  const pitch = Number(params.get('pitch') ?? 1);
+  const character = params.get('character') ?? '';
+  if (!text || text.length > 500 || !/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang) || !Number.isFinite(pitch)) {
+    return json(res, {}, 400);
+  }
+  const [voice, tone] = ttsVoice(pitch, character);
+  const key = [voice, lang, text].join('\n');
+  const cached = ttsCache.get(key);
+  if (cached) {
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': cached.length });
+    return res.end(cached);
+  }
+  const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ttsKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: ttsModel,
+      voice,
+      input: text,
+      response_format: 'mp3',
+      instructions: `Speak ${languageNames.of(lang)} with a native accent. ${tone} ` +
+        'This is a casual conversation with a language learner, so pronounce every word clearly.',
+    }),
+  });
+  if (!upstream.ok || !upstream.body) {
+    console.error('TTS request failed:', upstream.status, (await upstream.text()).slice(0, 300));
+    return json(res, {}, 502);
+  }
+  res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+  const parts = [];
+  try {
+    for await (const chunk of upstream.body) {
+      parts.push(chunk);
+      res.write(chunk);
+    }
+  } catch (error) {
+    console.error('TTS stream failed:', error.message);
+    return res.destroy();
+  }
+  res.end();
+  ttsCache.set(key, Buffer.concat(parts));
+  if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
+}
+
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);
 const send = (client, type, data = {}) => {
   if (client.events.length >= 256) return finish(client, 'dropped');
@@ -163,6 +228,11 @@ http.createServer(async (req, res) => {
       const contents = await readFile(new URL('./public/' + name, import.meta.url));
       res.writeHead(200, { 'Content-Type': type });
       return res.end(contents);
+    }
+    if (req.method === 'GET' && path === '/tts/status') return json(res, { enabled: Boolean(ttsKey) });
+    if (req.method === 'GET' && path === '/tts') {
+      if (!ttsKey) return json(res, {}, 503);
+      return await tts(res, new URL(req.url, 'http://localhost').searchParams);
     }
     if (req.method !== 'POST') return json(res, {}, 404);
     const data = await body(req);

@@ -1,3 +1,4 @@
+import { speak, stopSpeech, unlockSpeech } from '/tts.js';
 const $ = id => document.getElementById(id);
 // Call identity handed over by Duo Talk (?avatar=0-9&voice=real|bright|warm|deep).
 // Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
@@ -136,7 +137,7 @@ function release(s) {
   clearInterval(s.clock);
   clearInterval(s.health);
   s.timers?.forEach(clearTimeout);
-  if (s.demo) window.speechSynthesis?.cancel();
+  if (s.demo) stopSpeech();
   cancelAnimationFrame(s.animation);
   s.processed?.getTracks().forEach(track => track.stop());
   s.raw?.getTracks().forEach(track => track.stop());
@@ -435,7 +436,8 @@ function caption(who, zh, english) {
   $('caption').hidden = false;
 }
 // Speaks one scripted line in Mandarin, lighting up whoever is talking.
-// Without a Chinese voice it still shows the caption for a reading-length pause.
+// Uses the neural voice when the server has one, else the browser's Chinese voice;
+// with neither it still shows the caption for a reading-length pause.
 function say(s, who, zh, english) {
   return new Promise(resolve => {
     const el = $(who === 'you' ? 'self' : 'partner');
@@ -452,16 +454,9 @@ function say(s, who, zh, english) {
     s.timers.push(setTimeout(finish, minimum + 10000));
     el.classList.toggle('speaking', !(who === 'you' && s.muted));
     caption(who, zh, english);
-    const synth = window.speechSynthesis;
-    if (!synth || (who === 'you' && s.muted)) return settle();
-    const voices = synth.getVoices();
-    const line = new SpeechSynthesisUtterance(zh);
-    line.lang = 'zh-CN';
-    line.voice = voices.find(v => /^zh[-_]CN/i.test(v.lang)) ?? voices.find(v => /^zh/i.test(v.lang)) ?? null;
-    line.rate = .85;
-    line.pitch = who === 'you' ? ownVoice.ratio : (ownVoice.ratio > 1.15 ? .8 : 1.3);
-    line.onend = line.onerror = settle;
-    synth.speak(line);
+    if (who === 'you' && s.muted) return settle();
+    const pitch = who === 'you' ? ownVoice.ratio : (ownVoice.ratio > 1.15 ? .8 : 1.3);
+    speak(zh, { lang: 'zh-CN', pitch, rate: .85 }).then(settle);
   });
 }
 async function runScript(s) {
@@ -498,9 +493,7 @@ async function demo() {
   session = s;
   lastWasDemo = true;
   // Unlock speech (and start loading voices) inside the click, before any awaited delay.
-  window.speechSynthesis?.cancel();
-  window.speechSynthesis?.getVoices();
-  window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+  unlockSpeech();
   $('find').hidden = true;
   $('demo').hidden = true;
   $('cancel').hidden = false;

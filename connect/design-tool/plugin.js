@@ -18,7 +18,7 @@ const publicDir = path.join(repoDir, 'public');
 const BACKEND_PORT = Number(process.env.DESIGN_BACKEND_PORT ?? 3001);
 
 const proxied = [
-  '/character-chat', '/style.css', '/connect-chat.css', '/app.js', '/voice.js', '/lily.png', '/zari.png',
+  '/character-chat', '/style.css', '/connect-chat.css', '/app.js', '/voice.js', '/tts.js', '/tts', '/lily.png', '/zari.png',
   '/avatars',
   '/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2',
   '/join', '/poll', '/leave', '/signal', '/repeat', '/ready',
