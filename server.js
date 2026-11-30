@@ -83,7 +83,9 @@ const ttsVoices = {
   en: { lily: 'sienna', cole: 'cole', pitch: ['cliff', 'wes', 'elise', 'paige', 'heather', 'hannah'] },
   es: { lily: 'valentina', cole: 'tomas', pitch: ['gustavo', 'rafael', 'pilar', 'carmen', 'fernanda', 'fiorella'] },
   ja: { lily: 'sayaka', cole: 'hayato', pitch: ['hayato', 'hayato', 'nozomi', 'ayumi', 'ayumi', 'nozomi'] },
-  zh: { lily: 'lijuan', cole: 'bo', pitch: ['haoran', 'jian', 'jie', 'shufen', 'wenjing', 'zhen'] },
+  // Mandarin is Early Access. Lijuan and Shufen often read a lone character with its
+  // Japanese reading (半 as "han") or come back silent; Zhen and Wenjing hold up best.
+  zh: { lily: 'zhen', cole: 'bo', pitch: ['haoran', 'jian', 'jie', 'wenjing', 'zhen', 'zhen'] },
 };
 function ttsVoice(lang, pitch, character) {
   const code = lang.slice(0, 2).toLowerCase();
