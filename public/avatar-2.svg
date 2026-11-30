@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 320" fill="none">
+  <!-- Duo Talk avatar preset 2; generated from PeerAvatarSVG in connect/src/App.jsx -->
+  <rect width="280" height="320" fill="#DDF4FF" />
+  <g>
+  <path d="M68 320 L88 242 Q140 234 192 242 L212 320 Z" fill="#FFC800" />
+  <rect x="98" y="218" width="84" height="30" rx="12" fill="#E5A400" />
+  <circle cx="76" cy="166" r="18" fill="#B9764F" />
+  <circle cx="204" cy="166" r="18" fill="#B9764F" />
+  <rect x="82" y="108" width="116" height="118" rx="34" fill="#B9764F" />
+  <path d="M74 128 C70 68, 210 68, 206 128 C180 102, 110 102, 74 128 Z" fill="#222222" />
+  <circle cx="115" cy="86" r="24" fill="#222222" />
+  <circle cx="160" cy="84" r="26" fill="#222222" />
+  <rect x="108" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
+  <rect x="144" y="132" width="28" height="40" rx="14" fill="#FFFFFF" />
+  <rect x="118" y="142" width="13" height="23" rx="6.5" fill="#3B2314" />
+  <circle cx="117" cy="151" r="4.5" fill="#FFFFFF" />
+  <rect x="154" y="142" width="13" height="23" rx="6.5" fill="#3B2314" />
+  <circle cx="153" cy="151" r="4.5" fill="#FFFFFF" />
+  <path d="M140 163 C135 172, 131 183, 140 183 C149 183, 145 172, 140 163 Z" fill="#7A4528" />
+  <circle cx="150" cy="197" r="8" fill="#4A1812" />
+  <path d="M152 210 Q163 209 165 197" stroke="#8A5232" stroke-width="4" stroke-linecap="round" fill="none" />
+  </g>
+</svg>

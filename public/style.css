@@ -109,6 +109,14 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 .picker .character-info strong { font-size: 20px; }
 .picker .character-info small { display: block; margin-top: 2px; font-size: 15px; }
 
+/* Your Duo Talk avatar: a compact row above the characters, set apart by extra space */
+.picker .own { grid-template-columns: 1fr 76px; margin-bottom: 8px; }
+.own-art { order: 2; display: block; width: 76px; height: 76px; overflow: hidden; }
+.characters.picker .own-art img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); transform-origin: 50% 36%; }
+.picker .own .character-info strong { font-size: 17px; }
+.picker .own .character-info small { font-size: 14px; }
+.own img, .recap-avatar.own { background: var(--own-bg, #DDF4FF); }
+
 /* In a call, mirror whoever would face away so the two always face each other */
 #self.zari img, #partner.lily img { transform: scaleX(-1); }
 .character-info { display: block; padding: 10px 12px 12px; }

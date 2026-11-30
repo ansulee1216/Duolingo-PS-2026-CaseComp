@@ -4270,7 +4270,7 @@ export default function App() {
             {liveChat ? (
               <div className="duos-frame-wrap h-full w-full bg-white" style={{ paddingTop: 50 }}>
                 <div className="duos-statusbar">{StatusBar()}</div>
-                <iframe ref={liveFrame} className="h-full w-full border-0 block" src="/character-chat?connect" title="Live Character Chat" allow="microphone" />
+                <iframe ref={liveFrame} className="h-full w-full border-0 block" src={`/character-chat?connect&avatar=${avatarPreset}&voice=${voiceMode === 'real' ? 'real' : synthVoiceId}`} title="Live Character Chat" allow="microphone" />
               </div>
             ) : <>
             {StatusBar()}

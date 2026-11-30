@@ -1,5 +1,26 @@
 const $ = id => document.getElementById(id);
-let character = 'Lily';
+// Call identity handed over by Duo Talk (?avatar=0-2&voice=real|bright|warm|deep).
+// Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
+const params = new URLSearchParams(location.search);
+const preset = /^[0-2]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
+const VOICES = {
+  real: { ratio: 1, label: 'Your real voice', hears: 'your real voice' },
+  bright: { ratio: 1.25, label: 'Bright synthetic voice', hears: 'your bright synthetic voice' },
+  warm: { ratio: 1.1, label: 'Warm synthetic voice', hears: 'your warm synthetic voice' },
+  deep: { ratio: .78, label: 'Deep synthetic voice', hears: 'your deep synthetic voice' },
+};
+const ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
+const own = 'avatar:' + preset;
+const isOwn = c => c.startsWith('avatar:');
+const art = c => isOwn(c) ? `/avatar-${c.slice(7)}.svg` : `/${c.toLowerCase()}.png`;
+const kind = c => isOwn(c) ? 'own' : c.toLowerCase();
+const ratio = c => isOwn(c) ? ownVoice.ratio : c === 'Lily' ? .82 : 1.22;
+const hears = () => `Connected. Your partner hears ${isOwn(character) ? ownVoice.hears : character + '’s voice'}.`;
+let character = own;
+try {
+  const last = localStorage.getItem('duos-character');
+  if (last === 'Lily' || last === 'Zari') character = last;
+} catch {}
 let session;
 let saved = false;
 try { saved = localStorage.getItem('character-chat-phrase') === 'saved'; } catch {}
@@ -27,9 +48,10 @@ async function request(path, data, signal) {
   return response.json();
 }
 function active(s) { return session === s && !s.stopped; }
-function avatar(id, name, label) {
-  $(id).className = 'avatar ' + name.toLowerCase();
-  $(id).innerHTML = `<img src="/${name.toLowerCase()}.png" alt=""><span class="character-info"><span><strong>${name}</strong><small>${label}</small></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
+function avatar(id, who, label) {
+  const name = isOwn(who) ? (id === 'self' ? 'Your avatar' : 'Learner') : who;
+  $(id).className = 'avatar ' + kind(who);
+  $(id).innerHTML = `<img src="${art(who)}" alt=""><span class="character-info"><span><strong>${name}</strong><small>${label}</small></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
 }
 function release(s) {
   s.stopped = true;
@@ -53,8 +75,8 @@ function end(s, reason, reward = false, notify = true) {
   release(s);
   if (notify && s.id) request('/leave', { id: s.id, reason }).catch(() => {});
   $('xp').hidden = !reward;
-  $('recap-avatar').className = 'recap-avatar ' + character.toLowerCase();
-  $('recap-avatar').querySelector('img').src = '/' + character.toLowerCase() + '.png';
+  $('recap-avatar').className = 'recap-avatar ' + kind(character);
+  $('recap-avatar').querySelector('img').src = art(character);
   $('recap-message').textContent = {
     time: 'You finished a 3-minute call in Mandarin.',
     left: 'You left the call.',
@@ -101,7 +123,7 @@ async function prepare(s) {
   const source = s.context.createMediaStreamSource(s.raw);
   const filter = new AudioWorkletNode(s.context, 'character-voice', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
-    processorOptions: { ratio: character === 'Lily' ? .82 : 1.22 },
+    processorOptions: { ratio: ratio(character) },
   });
   filter.onprocessorerror = () => fail(s, 'Voice filter failed. The microphone is muted and the call has ended.');
   const eq = s.context.createBiquadFilter();
@@ -171,7 +193,7 @@ async function match(s, event) {
     if (!active(s)) return;
     if (s.pc.connectionState === 'connected') {
       clearTimeout(s.disconnectTimeout);
-      $('connection').textContent = `Connected. Your partner hears ${character}’s voice.`;
+      $('connection').textContent = hears();
       ready(s);
     }
     if (s.pc.connectionState === 'disconnected') {
@@ -292,10 +314,19 @@ function resetLobby() {
   $('queue').textContent = '';
   document.querySelectorAll('[data-character]').forEach(button => { button.disabled = false; });
 }
+$('own-art').src = art(own);
+document.documentElement.style.setProperty('--own-bg', ['#FDF0A6', '#D7FFB8', '#DDF4FF'][preset]);
+$('own-voice').textContent = ownVoice.label;
+document.querySelector('.character.own').dataset.character = own;
+function pick(choice) {
+  character = choice;
+  document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.character === choice)));
+}
+pick(character);
 document.querySelectorAll('[data-character]').forEach(button => {
   button.onclick = () => {
-    character = button.dataset.character;
-    document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+    pick(button.dataset.character);
+    try { localStorage.setItem('duos-character', isOwn(character) ? 'avatar' : character); } catch {}
   };
 });
 $('find').onclick = find;
@@ -363,7 +394,7 @@ if (designHost) {
   const inCall = (hints = false) => {
     show('call');
     $('timer').textContent = '1:42';
-    $('connection').textContent = `Connected. Your partner hears ${character}’s voice.`;
+    $('connection').textContent = hears();
     $('role').textContent = 'You want to hang out on Saturday, but you have to be home by 8 p.m.';
     avatar('self', character, 'You');
     avatar('partner', character === 'Lily' ? 'Zari' : 'Lily', 'Partner');
