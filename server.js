@@ -51,7 +51,7 @@ function sweep() {
   const now = Date.now();
   for (const client of clients.values()) {
     if (client.pair?.endsAt && now >= client.pair.endsAt) finish(client, 'time');
-    if (now - client.seen > 10_000) leave(client, 'dropped');
+    if (now - client.seen > 25_000) leave(client, 'dropped');
   }
 }
 setInterval(sweep, 250).unref();

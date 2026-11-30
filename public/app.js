@@ -45,6 +45,7 @@ function release(s) {
   if (s.audio) {
     s.audio.pause();
     s.audio.srcObject = null;
+    s.audio.remove();
   }
   if (s.context) s.context.close().catch(() => {});
 }
@@ -113,8 +114,9 @@ async function prepare(s) {
     track.onended = () => fail(s, 'Microphone access ended. Re-enable it and try again.');
   });
   s.context.onstatechange = () => {
-    if (active(s) && s.context.state !== 'running') {
-      fail(s, 'Audio processing paused. The microphone is muted and the call has ended. Keep the app open during your chat.');
+    if (active(s) && s.context.state !== 'running' && s.audio) {
+      $('hear').hidden = false;
+      $('connection').textContent = 'Audio paused. Tap Hear your partner to resume.';
     }
   };
   // Require a running processor before joining. Only destination audio is ever sent.
@@ -127,7 +129,7 @@ async function prepare(s) {
     };
   });
   s.health = setInterval(() => {
-    if (performance.now() - s.lastHeartbeat > 2000) {
+    if (performance.now() - s.lastHeartbeat > (s.context.state === 'running' ? 5000 : 15000)) {
       fail(s, 'Voice filter stopped. The microphone is muted and the call has ended.');
     }
   }, 500);
@@ -154,13 +156,15 @@ async function match(s, event) {
   s.pc.onicecandidate = ({ candidate }) => {
     if (candidate && active(s)) request('/signal', { id: s.id, kind: 'candidate', value: candidate.toJSON() }).catch(() => fail(s, 'Signaling connection lost. Please try again.'));
   };
-  s.pc.ontrack = ({ streams }) => {
-    if (s.remoteSource) return;
+  s.pc.ontrack = ({ streams, track }) => {
+    if (!active(s) || s.audio) return;
+    const stream = streams[0] ?? new MediaStream([track]);
     s.audio = new Audio();
     s.audio.autoplay = true;
     s.audio.setAttribute('playsinline', '');
-    s.audio.srcObject = streams[0];
-    s.remoteSource = s.context.createMediaStreamSource(streams[0]);
+    document.body.append(s.audio);
+    s.audio.srcObject = stream;
+    s.remoteSource = s.context.createMediaStreamSource(stream);
     s.remoteMeter = analyser(s.context, s.remoteSource);
     playPartner(s);
   };
@@ -168,14 +172,15 @@ async function match(s, event) {
     if (!active(s)) return;
     if (s.pc.connectionState === 'connected') {
       clearTimeout(s.disconnectTimeout);
-      $('connection').textContent = 'Connected · both voices filtered';
+      $('connection').textContent = s.playing ? 'Connected · both voices filtered' : 'Tap Hear your partner to enable call audio.';
+      $('hear').hidden = s.playing || !s.audio;
       ready(s);
     }
     if (s.pc.connectionState === 'disconnected') {
       $('connection').textContent = 'Connection interrupted…';
       s.processed.getTracks().forEach(track => { track.enabled = false; });
       clearTimeout(s.disconnectTimeout);
-      s.disconnectTimeout = setTimeout(() => fail(s, 'The call connection dropped. Please find a partner again.'), 6000);
+      s.disconnectTimeout = setTimeout(() => fail(s, 'The call connection dropped. Please find a partner again.'), 15000);
     }
     if (s.pc.connectionState === 'connected') {
       s.processed.getTracks().forEach(track => { track.enabled = !s.muted; });
@@ -195,11 +200,13 @@ function ready(s) {
   request('/ready', { id: s.id }).catch(() => fail(s, 'Unable to start the shared timer. Please try again.'));
 }
 async function playPartner(s) {
+  if (!s?.audio || !active(s)) return;
   try {
-    await s.audio.play();
+    await Promise.all([s.context.resume(), s.audio.play()]);
     if (!active(s)) return;
     s.playing = true;
     $('hear').hidden = true;
+    if (s.pc.connectionState === 'connected') $('connection').textContent = 'Connected · both voices filtered';
     ready(s);
   } catch {
     if (active(s)) {
@@ -239,9 +246,22 @@ async function event(s, item, offset) {
   if (item.type === 'end') end(s, item.reason, item.reward, false);
 }
 async function poll(s) {
+  const before = Date.now();
+  let response;
   try {
-    const before = Date.now();
-    const response = await request('/poll', { id: s.id });
+    response = await request('/poll', { id: s.id });
+  } catch (cause) {
+    if (!active(s)) return;
+    s.pollFailedAt ??= before;
+    if (Date.now() - s.pollFailedAt < 8000) {
+      s.poll = setTimeout(() => poll(s), 600);
+    } else {
+      fail(s, cause.message);
+    }
+    return;
+  }
+  s.pollFailedAt = null;
+  try {
     const offset = response.now - (before + Date.now()) / 2;
     for (const item of response.events) {
       if (!active(s)) return;
