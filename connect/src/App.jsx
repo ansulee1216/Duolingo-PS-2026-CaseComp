@@ -3031,9 +3031,6 @@ export default function App() {
           <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
             Join a room
           </h2>
-          <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-            Walk around a cozy living room and drop into conversations — one-on-one or in a group.
-          </p>
         </div>
         <button
           className="duo-btn duo-super w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2"
