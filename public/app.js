@@ -2,15 +2,15 @@ const $ = id => document.getElementById(id);
 // Call identity handed over by Duo Talk (?avatar=0-2&voice=real|bright|warm|deep).
 // Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
 const params = new URLSearchParams(location.search);
-const preset = /^[0-2]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
+let preset = /^[0-2]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
 const VOICES = {
   real: { ratio: 1, label: 'Your real voice', hears: 'your real voice' },
   bright: { ratio: 1.25, label: 'Bright synthetic voice', hears: 'your bright synthetic voice' },
   warm: { ratio: 1.1, label: 'Warm synthetic voice', hears: 'your warm synthetic voice' },
   deep: { ratio: .78, label: 'Deep synthetic voice', hears: 'your deep synthetic voice' },
 };
-const ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
-const own = 'avatar:' + preset;
+let ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
+let own = 'avatar:' + preset;
 const isOwn = c => c.startsWith('avatar:');
 const art = c => isOwn(c) ? `/avatar-${c.slice(7)}.svg` : `/${c.toLowerCase()}.png`;
 const kind = c => isOwn(c) ? 'own' : c.toLowerCase();
@@ -281,7 +281,7 @@ async function find() {
   show('lobby');
   $('find').disabled = true;
   $('find').textContent = 'Starting your mic…';
-  document.querySelectorAll('[data-character]').forEach(button => { button.disabled = true; });
+  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = true; });
   const s = { stopped: false, muted: false };
   session = s;
   try {
@@ -312,16 +312,19 @@ function resetLobby() {
   $('find').textContent = 'Find a partner';
   $('cancel').hidden = true;
   $('queue').textContent = '';
-  document.querySelectorAll('[data-character]').forEach(button => { button.disabled = false; });
+  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = false; });
 }
-$('own-art').src = art(own);
-document.documentElement.style.setProperty('--own-bg', ['#FDF0A6', '#D7FFB8', '#DDF4FF'][preset]);
-$('own-voice').textContent = ownVoice.label;
-document.querySelector('.character.own').dataset.character = own;
+function showIdentity() {
+  $('own-art').src = art(own);
+  document.documentElement.style.setProperty('--own-bg', ['#FDF0A6', '#D7FFB8', '#DDF4FF'][preset]);
+  $('own-voice').textContent = ownVoice.label;
+  document.querySelector('.character.own').dataset.character = own;
+}
 function pick(choice) {
   character = choice;
   document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.character === choice)));
 }
+showIdentity();
 pick(character);
 document.querySelectorAll('[data-character]').forEach(button => {
   button.onclick = () => {
@@ -378,6 +381,24 @@ window.addEventListener('pagehide', leavePage);
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('connect');
 if (embedded) {
+  // Your avatar is edited in Duo Talk's call identity sheet; edits stream back while it's open.
+  $('own-edit').hidden = false;
+  $('own-edit').onclick = () => {
+    pick(own);
+    try { localStorage.setItem('duos-character', 'avatar'); } catch {}
+    window.parent.postMessage('character-chat:edit-identity', location.origin);
+  };
+  window.addEventListener('message', ({ origin, source, data }) => {
+    if (origin !== location.origin || source !== window.parent || data?.type !== 'character-chat:identity') return;
+    if (!/^[0-2]$/.test(String(data.avatar)) || !Object.hasOwn(VOICES, data.voice)) return;
+    if (session && active(session)) return; // never swap identity mid-search or mid-call
+    const wasOwn = isOwn(character);
+    preset = String(data.avatar);
+    ownVoice = VOICES[data.voice];
+    own = 'avatar:' + preset;
+    showIdentity();
+    if (wasOwn) pick(own);
+  });
   document.documentElement.classList.add('connect-chat');
   for (const heading of document.querySelectorAll('main h1, main h2')) heading.tabIndex = -1;
   $('connect-back').hidden = false;

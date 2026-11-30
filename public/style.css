@@ -110,9 +110,19 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 .picker .character-info small { display: block; margin-top: 2px; font-size: 15px; }
 
 /* Your Duo Talk avatar: a compact row above the characters, set apart by extra space */
-.picker .own { grid-template-columns: 1fr 76px; margin-bottom: 8px; }
+.own-row { position: relative; margin-bottom: 8px; }
+.picker .own { width: 100%; grid-template-columns: 1fr 76px; }
+/* Same affordance as "Edit" on Duo Talk's call identity card */
+.own-edit {
+  position: absolute; top: 50%; right: 88px; transform: translateY(-50%);
+  min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent;
+  color: var(--macaw); font-size: 13px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+  transition: background-color 200ms ease;
+}
+.own-edit:disabled { color: var(--hare); cursor: default; }
+@media (hover: hover) and (pointer: fine) { .own-edit:not(:disabled):hover { background: rgba(28, 176, 246, .1); } }
 .own-art { order: 2; display: block; width: 76px; height: 76px; overflow: hidden; }
-.characters.picker .own-art img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); transform-origin: 50% 36%; }
+.characters.picker .own-art img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); transform-origin: 50% 18%; }
 .picker .own .character-info strong { font-size: 17px; }
 .picker .own .character-info small { font-size: 14px; }
 .own img, .recap-avatar.own { background: var(--own-bg, #DDF4FF); }

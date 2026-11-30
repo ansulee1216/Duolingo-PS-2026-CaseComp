@@ -2425,8 +2425,14 @@ export default function App() {
 
   useEffect(() => {
     const returnToConnect = (event) => {
-      if (event.origin !== window.location.origin || event.source !== liveFrame.current?.contentWindow ||
-          event.data !== 'character-chat:back') return;
+      if (event.origin !== window.location.origin || event.source !== liveFrame.current?.contentWindow) return;
+      // Duos' "Edit" on the avatar card opens the same call identity sheet as the Connect tab
+      if (event.data === 'character-chat:edit-identity') {
+        playDuoSound('pop');
+        setSheet('edit');
+        return;
+      }
+      if (event.data !== 'character-chat:back') return;
       setLiveChat(false);
       requestAnimationFrame(() => liveButton.current?.focus());
     };
@@ -2475,6 +2481,21 @@ export default function App() {
   const course = COURSES[courseIdx];
   const peer = course.peers[peerIdx % course.peers.length];
   const synthVoice = SYNTH_VOICES.find((v) => v.id === synthVoiceId);
+  const duosVoice = voiceMode === 'real' ? 'real' : synthVoiceId;
+
+  // Duos reads the call identity from its URL once, then follows edits by message,
+  // so changing your avatar while Duos is open never reloads it.
+  const liveSrc = useMemo(
+    () => `/character-chat?connect&avatar=${avatarPreset}&voice=${duosVoice}`,
+    [liveChat]
+  );
+  useEffect(() => {
+    if (!liveChat) return;
+    liveFrame.current?.contentWindow?.postMessage(
+      { type: 'character-chat:identity', avatar: avatarPreset, voice: duosVoice },
+      window.location.origin
+    );
+  }, [liveChat, avatarPreset, duosVoice]);
   const inCallFlow = ['ringing', 'matching', 'matched', 'call', 'recap'].includes(phase);
 
   const callToken = useRef(0);
@@ -4270,7 +4291,8 @@ export default function App() {
             {liveChat ? (
               <div className="duos-frame-wrap h-full w-full bg-white" style={{ paddingTop: 50 }}>
                 <div className="duos-statusbar">{StatusBar()}</div>
-                <iframe ref={liveFrame} className="h-full w-full border-0 block" src={`/character-chat?connect&avatar=${avatarPreset}&voice=${voiceMode === 'real' ? 'real' : synthVoiceId}`} title="Live Character Chat" allow="microphone" />
+                <iframe ref={liveFrame} className="h-full w-full border-0 block" src={liveSrc} title="Live Character Chat" allow="microphone" />
+                {sheet && IdentitySheet()}
               </div>
             ) : <>
             {StatusBar()}

@@ -23,10 +23,13 @@
         <p>A 3-minute voice call in Mandarin with another learner. Your partner sees and hears whoever you pick.</p>
       </div>
       <div class="characters picker" role="group" aria-label="Who you’ll be">
-        <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
-          <span class="own-art"><img id="own-art" src="/avatar-2.svg" alt=""></span>
-          <span class="character-info"><strong>Your avatar</strong><small id="own-voice">Warm synthetic voice</small></span>
-        </button>
+        <div class="own-row">
+          <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
+            <span class="own-art"><img id="own-art" src="/avatar-2.svg" alt=""></span>
+            <span class="character-info"><strong>Your avatar</strong><small id="own-voice">Warm synthetic voice</small></span>
+          </button>
+          <button class="own-edit" id="own-edit" type="button" aria-label="Edit your avatar and voice" hidden>Edit</button>
+        </div>
         <button class="character lily" type="button" data-character="Lily" aria-pressed="false">
           <img src="/lily.png" alt="">
           <span class="character-info"><strong>Lily</strong><small>Low, dry voice</small></span>
