@@ -1,4 +1,52 @@
+# Dependencies
 node_modules/
-/connect/dist/
-.env
+.pnpm-store/
 
+# Build output
+/connect/dist/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Environment variables (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Caches
+.cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+coverage/
+
+# Browser check artifacts (generated runs, not the committed screenshots)
+test-results/
+playwright-report/
+
+# Editors and IDEs
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+# Agent tooling: share skills, keep personal settings local
+.claude/settings.local.json
+.claude/worktrees/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
