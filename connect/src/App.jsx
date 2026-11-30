@@ -2100,9 +2100,23 @@ export default function App() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
   const [stats, setStats] = useState({ turns: 0, phrases: 0 });
-  // Duo Talk eases people in: Lily first, then a real learner. Finishing a Lily call
-  // moves the main button to the learner card (both stay available the whole time).
-  const [warmedUp, setWarmedUp] = useState(false);
+  // Duo Talk eases people in: the learner call unlocks after a call with Lily, like a
+  // locked node on the Learn path. Saved per browser; presenter controls skip the lock.
+  const LILY_DONE_KEY = 'duo-talk-lily-done';
+  const [warmedUp, setWarmedUp] = useState(() => {
+    try {
+      return localStorage.getItem(LILY_DONE_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  });
+  const unlockLearners = (on) => {
+    setWarmedUp(on);
+    try {
+      if (on) localStorage.setItem(LILY_DONE_KEY, '1');
+      else localStorage.removeItem(LILY_DONE_KEY);
+    } catch (e) {}
+  };
   const [toast, setToast] = useState(null);
 
   // Connect Rooms (Super)
@@ -2250,7 +2264,7 @@ export default function App() {
     setBusy(false);
     if (phase === 'call' && stats.turns > 0) {
       setPhase('recap');
-      setWarmedUp(true);
+      unlockLearners(true);
     }
     else {
       setPhase('idle');
@@ -2381,6 +2395,20 @@ export default function App() {
     setTab('connect');
     setLiveChat(true);
   };
+  // What learners tap: respects the Lily-first lock.
+  const tryLiveChat = () => {
+    if (!warmedUp) {
+      playDuoSound('pop');
+      showToast('Call Lily first to unlock');
+      return;
+    }
+    openLiveChat();
+  };
+  const resetLocks = () => {
+    setSubscribed(false);
+    unlockLearners(false);
+    showToast('Locks reset');
+  };
 
   // ---- design tool: jump to any screen (dev only; stripped from builds) ----------
   if (import.meta.env.DEV) {
@@ -2399,7 +2427,7 @@ export default function App() {
     const screens = {
       'Home tabs': {
         'Connect': () => setTab('connect'),
-        'Connect (after Lily)': () => setWarmedUp(true),
+        'Connect (unlocked)': () => setWarmedUp(true),
         'Learn': () => setTab('learn'),
         'Safety': () => setTab('safety'),
         'Profile': () => setTab('profile'),
@@ -2437,7 +2465,7 @@ export default function App() {
     };
   }
 
-  keyRef.current = { phase, sheet, startLily, hangUp, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat };
+  keyRef.current = { phase, sheet, startLily, hangUp, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat, resetLocks };
   useEffect(() => {
     const onKey = (e) => {
       const k = keyRef.current;
@@ -2458,10 +2486,8 @@ export default function App() {
       } else if (key === 'l' && k.phase === 'idle' && !k.roomStep) k.startLily();
       else if (key === 'p' && k.phase === 'idle' && !k.roomStep && !k.sheet) k.openLiveChat();
       else if (key === 'r' && k.phase === 'idle') k.openRooms();
-      else if (key === 'u') {
-        setSubscribed(false);
-        showToast('Paywall reset');
-      } else if (key === 'h') setPanelOpen((o) => !o);
+      else if (key === 'u') k.resetLocks();
+      else if (key === 'h') setPanelOpen((o) => !o);
       else if (['1', '2', '3'].includes(key) && k.phase === 'idle') k.switchCourse(Number(key) - 1);
     };
     window.addEventListener('keydown', onKey);
@@ -2628,22 +2654,13 @@ export default function App() {
     </div>
   );
 
-  // A step label above each card. The order is the point: Lily, then a learner, then rooms.
-  const StepLabel = ({ n, label, done }) => (
-    <div className="flex items-center gap-1.5 px-1 text-[12px] font-black uppercase tracking-wider" style={{ color: done ? C.featherDark : C.hare }}>
-      {done ? <Check className="w-3.5 h-3.5" strokeWidth={4} aria-hidden="true" /> : null}
-      Step {n} · {label}
-    </div>
-  );
-
   const ConnectTab = () => (
-    <div className="px-4 pt-3 pb-6 space-y-2">
-      <h1 className="text-[26px] font-black leading-tight pb-1" style={{ color: C.eel }}>
+    <div className="px-4 pt-3 pb-6 space-y-4">
+      <h1 className="text-[26px] font-black leading-tight" style={{ color: C.eel }}>
         Duo Talk
       </h1>
 
-      {/* Step 1: warm up with Lily (AI) */}
-      {StepLabel({ n: 1, label: 'Warm up', done: warmedUp })}
+      {/* Lily first: an AI warm-up with no one else listening */}
       <div className="duo-card duo-card-press p-4" onClick={startLily}>
         <div className="flex items-center gap-3.5">
           <div className="w-[64px] h-[64px] rounded-2xl overflow-hidden shrink-0 border-2" style={{ borderColor: '#E6DEFF' }}>
@@ -2672,9 +2689,8 @@ export default function App() {
         </button>
       </div>
 
-      {/* Step 2: a 3-minute call with another learner (Duos) */}
-      <div className="pt-2">{StepLabel({ n: 2, label: 'Real person' })}</div>
-      <div className="duo-card duo-card-press p-4" onClick={openLiveChat}>
+      {/* A 3-minute call with another learner (Duos), unlocked by a Lily call */}
+      <div className="duo-card duo-card-press p-4" onClick={tryLiveChat}>
         <div className="flex items-center gap-3.5">
           <div className="relative w-[70px] h-[64px] shrink-0">
             <div className="absolute left-0 top-0 w-[46px] h-[46px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
@@ -2695,18 +2711,22 @@ export default function App() {
         </div>
         <button
           ref={liveButton}
-          className={`duo-btn ${warmedUp ? 'duo-green' : 'duo-white'} w-full mt-4 py-3 text-[14px]`}
+          className={`duo-btn ${warmedUp ? 'duo-green' : 'duo-disabled'} w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2`}
+          aria-disabled={!warmedUp}
           onClick={(e) => {
             e.stopPropagation();
-            openLiveChat();
+            tryLiveChat();
           }}
         >
-          Start
+          {warmedUp ? 'Start' : (
+            <>
+              <Lock className="w-4 h-4" strokeWidth={3} aria-hidden="true" /> Locked
+            </>
+          )}
         </button>
       </div>
 
-      {/* Step 3: open group rooms (Super) */}
-      <div className="pt-2">{StepLabel({ n: 3, label: 'Groups' })}</div>
+      {/* Open group rooms (Super) */}
       <div className="duo-card duo-card-press p-4" onClick={openRooms}>
         <div className="relative rounded-xl overflow-hidden" style={{ height: 112, background: '#EBCB9F' }}>
           <svg width="100%" height="100%" viewBox="0 0 300 112" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
@@ -2752,7 +2772,7 @@ export default function App() {
         </button>
       </div>
 
-      <div className="pt-3">{IdentitySummary()}</div>
+      {IdentitySummary()}
 
       <button
         onClick={() => goTab('safety')}
@@ -2814,7 +2834,7 @@ export default function App() {
                 )}
                 <button
                   onClick={() => {
-                    if (n.kind === 'connect') openLiveChat();
+                    if (n.kind === 'connect') tryLiveChat();
                     else if (n.kind === 'done') showToast('Lesson complete');
                     else showToast('Finish the lessons above to unlock');
                   }}
@@ -3529,14 +3549,11 @@ export default function App() {
             },
             { label: 'Join a room', key: 'R', cls: 'duo-super', on: openRooms, disabled: phase !== 'idle' || inRoom },
             {
-              label: subscribed ? 'Reset paywall' : 'Paywall on',
+              label: 'Reset locks',
               key: 'U',
               cls: 'duo-ghost-dark',
-              on: () => {
-                setSubscribed(false);
-                showToast('Paywall reset');
-              },
-              disabled: !subscribed || inRoom
+              on: resetLocks,
+              disabled: (!subscribed && !warmedUp) || inRoom
             },
             {
               label: inRoom ? 'Leave room' : 'End call',
