@@ -456,7 +456,7 @@ function say(s, who, zh, english) {
     caption(who, zh, english);
     if (who === 'you' && s.muted) return settle();
     const pitch = who === 'you' ? ownVoice.ratio : (ownVoice.ratio > 1.15 ? .8 : 1.3);
-    speak(zh, { lang: 'zh-CN', pitch, rate: .85 }).then(settle);
+    speak(zh, { lang: 'zh-CN', pitch, rate: .85, character: who === 'you' ? undefined : 'cole' }).then(settle);
   });
 }
 async function runScript(s) {

@@ -2,7 +2,7 @@ import http from 'node:http';
 import { createHmac, randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-try { process.loadEnvFile(); } catch {} // optional .env (GEMINI_API_KEY, TURN_*, …)
+try { process.loadEnvFile(); } catch {} // optional .env (DEEPGRAM_API_KEY, TURN_*, …)
 
 const clients = new Map();
 const demoPassword = process.env.DUOS_DEMO_PASSWORD;
@@ -72,69 +72,58 @@ const files = {
   '/avatars/avatar-8.webp': ['avatars/avatar-8.webp', 'image/webp'],
   '/avatars/avatar-9.webp': ['avatars/avatar-9.webp', 'image/webp'],
 };
-// Neural text-to-speech through Gemini 3.8 Flash TTS. Clients send the line, its
-// language and a pitch; the server picks a voice for that pitch so the key never
-// leaves here. The model detects the language from the text itself.
-const ttsKey = process.env.GEMINI_API_KEY;
-const ttsModel = process.env.GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-tts';
+// Neural text-to-speech through Deepgram Flux TTS. Clients send the line, its
+// language, a pitch and optionally a character; the server picks the voice so the
+// key never leaves here. Deepgram voices speak one language each, so every
+// character has a stand-in per language (Sienna and Cole are English-only).
+const ttsKey = process.env.DEEPGRAM_API_KEY;
 const ttsCache = new Map(); // key -> Promise<Buffer>, so identical requests share one call
-function ttsVoice(pitch, character) {
-  if (character === 'lily') return ['Kore', 'deadpan, dry and a little unimpressed'];
-  if (pitch < 0.7) return ['Charon', 'calm, low and steady'];
-  if (pitch < 0.9) return ['Umbriel', 'relaxed and easy-going'];
-  if (pitch < 1) return ['Vindemiatrix', 'gentle and thoughtful'];
-  if (pitch < 1.15) return ['Sulafat', 'warm and friendly'];
-  if (pitch < 1.3) return ['Laomedeia', 'upbeat and cheerful'];
-  return ['Zephyr', 'bright and lively'];
+const ttsVoices = {
+  // character voices, then six pitch buckets from deepest to brightest
+  en: { lily: 'sienna', cole: 'cole', pitch: ['cliff', 'wes', 'elise', 'paige', 'heather', 'hannah'] },
+  es: { lily: 'valentina', cole: 'tomas', pitch: ['gustavo', 'rafael', 'pilar', 'carmen', 'fernanda', 'fiorella'] },
+  ja: { lily: 'sayaka', cole: 'hayato', pitch: ['hayato', 'hayato', 'nozomi', 'ayumi', 'ayumi', 'nozomi'] },
+  zh: { lily: 'lijuan', cole: 'bo', pitch: ['haoran', 'jian', 'jie', 'shufen', 'wenjing', 'zhen'] },
+};
+function ttsVoice(lang, pitch, character) {
+  const code = lang.slice(0, 2).toLowerCase();
+  const voices = ttsVoices[code];
+  if (!voices) return null;
+  const bucket = [0.7, 0.9, 1, 1.15, 1.3].findIndex(limit => pitch < limit);
+  const name = voices[character] ?? voices.pitch[bucket === -1 ? 5 : bucket];
+  return `flux-${name}-${code}`;
 }
-async function synthesize(text, voice, tone) {
-  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+async function synthesize(text, model) {
+  const upstream = await fetch(`https://api.deepgram.com/v2/speak?model=${model}&encoding=mp3`, {
     method: 'POST',
-    headers: { 'x-goog-api-key': ttsKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: ttsModel,
-      input: [{
-        type: 'user_input',
-        content: [{
-          type: 'text',
-          text,
-          annotations: [{ type: 'speech_metadata', style: `${tone}, speaking clearly to a language learner` }],
-        }],
-      }],
-      response_format: { type: 'audio' }, // complete 24 kHz mono WAV
-      generation_config: { speech_config: [{ voice }] },
-    }),
+    headers: { Authorization: `Token ${ttsKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
   });
   if (!upstream.ok) throw Error(`${upstream.status} ${(await upstream.text()).slice(0, 300)}`);
-  const result = await upstream.json();
-  const audio = result.steps?.flatMap(step => step.content ?? []).find(item => item.type === 'audio' && item.data);
-  if (!audio) throw Error('response had no audio');
-  return Buffer.from(audio.data, 'base64');
+  return Buffer.from(await upstream.arrayBuffer());
 }
 async function tts(res, params) {
   const text = params.get('text')?.trim() ?? '';
   const lang = params.get('lang') ?? '';
   const pitch = Number(params.get('pitch') ?? 1);
   const character = params.get('character') ?? '';
-  if (!text || text.length > 500 || !/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang) || !Number.isFinite(pitch)) {
-    return json(res, {}, 400);
-  }
-  const [voice, tone] = ttsVoice(pitch, character);
-  const key = [voice, tone, text].join('\n');
+  const model = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang) && Number.isFinite(pitch) && ttsVoice(lang, pitch, character);
+  if (!text || text.length > 500 || !model) return json(res, {}, 400);
+  const key = model + '\n' + text;
   if (!ttsCache.has(key)) {
-    ttsCache.set(key, synthesize(text, voice, tone));
+    ttsCache.set(key, synthesize(text, model));
     if (ttsCache.size > 300) ttsCache.delete(ttsCache.keys().next().value);
   }
-  let wav;
+  let audio;
   try {
-    wav = await ttsCache.get(key);
+    audio = await ttsCache.get(key);
   } catch (error) {
     ttsCache.delete(key);
     console.error('TTS request failed:', error.message);
     return json(res, {}, 502);
   }
-  res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length });
-  res.end(wav);
+  res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length });
+  res.end(audio);
 }
 
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);

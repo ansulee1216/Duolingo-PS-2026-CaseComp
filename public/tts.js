@@ -1,5 +1,5 @@
 // Text-to-speech shared by Duo Talk (connect/) and Duos (public/app.js).
-// Lines are spoken by a Gemini neural voice fetched from the server's /tts proxy.
+// Lines are spoken by a Deepgram neural voice fetched from the server's /tts proxy.
 // When the server has no TTS key, or a line fails to load or play, it falls back
 // to the browser's built-in speechSynthesis so speech never goes missing.
 
@@ -46,7 +46,7 @@ export function stopSpeech() {
 
 // Resolves when the line finishes, fails, or is stopped.
 // pitch picks a voice (low = deeper, high = brighter); rate sets the tempo.
-// character: 'lily' gives Lily her own voice and delivery.
+// character: 'lily' (Sienna) or 'cole' gets that character's own voice.
 export function speak(text, { lang, pitch = 1, rate = 1, character } = {}) {
   stopSpeech();
   return new Promise((resolve) => {

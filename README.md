@@ -24,13 +24,13 @@ npm.cmd run dev
 
 ## Neural voices (optional)
 
-Spoken lines use Google's Gemini 3.8 Flash TTS neural voices when the server has a Gemini API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
+Spoken lines use Deepgram's Flux TTS neural voices when the server has a Deepgram API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
 
 ```powershell
-$env:GEMINI_API_KEY='...'
+$env:DEEPGRAM_API_KEY='...'
 ```
 
-The key stays on the server: browsers request `/tts`, which picks a Gemini voice from each speaker's pitch (Bright, Warm, Deep, Lily, room participants) and caches repeated lines in memory. Set `GEMINI_TTS_MODEL` to use another Gemini speech model, such as `gemini-3.8-flash-lite-tts`. [Gemini speech generation](https://ai.google.dev/gemini-api/docs/speech-generation)
+The key stays on the server: browsers request `/tts`, which picks the voice and caches repeated lines in memory. Lily speaks as Sienna and the Duos demo partner as Cole. Both are English-only, so in Spanish, Japanese and Mandarin they use a native voice of the same gender instead. Other speakers get a voice by pitch (Bright, Warm, Deep, room participants). The voice table is `ttsVoices` in `server.js`. Mandarin voices are in Deepgram's Early Access. [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices)
 
 ## Design tool (local only)
 
