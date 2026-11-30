@@ -17,7 +17,6 @@ import {
   PhoneOff,
   ShieldCheck,
   ShieldAlert,
-  SkipForward,
   Flame,
   Gem,
   Heart,
@@ -38,15 +37,12 @@ import {
   Lock,
   Check,
   Flag,
-  ThumbsUp,
-  ThumbsDown,
   Clock,
   MessageCircle,
   Bot,
   AudioLines,
   Star,
-  BookOpen,
-  ArrowLeftRight
+  BookOpen
 } from 'lucide-react';
 
 /* ==========================================================================
@@ -283,39 +279,6 @@ const splitSub = (text) => {
   return m ? { main: m[1], sub: m[2] } : { main: text, sub: null };
 };
 
-// --- Duo Guardian: real-time personal-info detection ------------------------
-const PII_PATTERNS = [
-  { label: 'phone number', re: /\+?\d[\d\s().-]{7,}\d/g },
-  { label: 'email', re: /[\w.+-]+@[\w-]+\.[\w.]+/g },
-  { label: 'social handle', re: /@[\w.]{2,}/g },
-  { label: 'address', re: /\b\d{1,5}\s+[A-Za-z]+(?:\s[A-Za-z]+)*\s(?:st|street|ave|avenue|rd|road|blvd|lane|ln|dr|drive)\b/gi },
-  { label: 'address', re: /(?:my address is|i live at)\s+[^.,!?]+/gi }
-];
-
-const redactPII = (text) => {
-  const ranges = [];
-  PII_PATTERNS.forEach(({ label, re }) => {
-    re.lastIndex = 0;
-    let m;
-    while ((m = re.exec(text))) {
-      const start = m.index;
-      const end = start + m[0].length;
-      if (!ranges.some((r) => start < r.end && end > r.start)) ranges.push({ start, end, label });
-    }
-  });
-  if (!ranges.length) return null;
-  ranges.sort((a, b) => a.start - b.start);
-  const segments = [];
-  let cursor = 0;
-  ranges.forEach((r) => {
-    if (r.start > cursor) segments.push(text.slice(cursor, r.start));
-    segments.push({ redacted: r.label });
-    cursor = r.end;
-  });
-  if (cursor < text.length) segments.push(text.slice(cursor));
-  return { segments, count: ranges.length };
-};
-
 // --- Synthetic voice options -------------------------------------------------
 const SYNTH_VOICES = [
   { id: 'bright', label: 'Bright', pitch: 1.4, rate: 1.03 },
@@ -369,7 +332,6 @@ const COURSES = [
     name: 'Spanish',
     speechLang: 'es-ES',
     voicePreview: '¡Hola! Encantado de conocerte.',
-    guardDemo: '¡Escríbeme al 310-555-0142 o búscame en Insta, @alex.mad!',
     lilyGreeting:
       "Ugh, hi. Skip the textbook grammar — how would you actually ask for iced coffee in Madrid without sounding like a robot?",
     lilyTopics: [
@@ -392,84 +354,12 @@ const COURSES = [
         tip: '"Me flipa" = I love it.'
       }
     ],
-    peers: [
-      {
-        name: 'Maya',
-        country: 'Spain',
-        level: 'Native speaker',
-        preset: 0,
-        voice: { pitch: 1.15, rate: 1.0 },
-        greeting: '¡Hola! Qué ilusión hablar con alguien en vivo. ¿Qué tal va tu día?',
-        topics: [
-          {
-            label: 'How your day is going',
-            userSay: '¡Hola Maya! Todo súper bien, con muchas ganas de practicar.',
-            reply: '¡Qué guay! Se te entiende clarísimo. Aquí en Madrid decimos "en plan" y "mola mazo" todo el tiempo.',
-            tip: '"Mola mazo" = it\'s really cool (Spain).'
-          },
-          {
-            label: 'Ask about music',
-            userSay: '¡Me encanta tu avatar! ¿Qué música escuchas normalmente?',
-            reply: '¡Jaja, gracias! Escucho mucho a Rosalía y C. Tangana. ¿Y tú qué sueles escuchar?'
-          },
-          {
-            label: 'Favorite food',
-            userSay: '¿Cuál es tu plato favorito para comer con amigos?',
-            reply: 'Sin duda unas bravas y tortilla española en una terraza. ¡Cuando vengas te invito!'
-          }
-        ]
-      },
-      {
-        name: 'Mateo',
-        country: 'Mexico',
-        level: 'Native speaker',
-        preset: 1,
-        voice: { pitch: 0.9, rate: 1.02 },
-        greeting: '¡Qué onda! Estoy en mi descanso. ¿Practicamos un poco de slang mexicano?',
-        topics: [
-          {
-            label: 'Taco recommendations',
-            userSay: '¡Qué onda, Mateo! ¿Cuáles son los mejores tacos de tu ciudad?',
-            reply: '¡No manches, los de pastor en la noche están buenísimos! Tu pronunciación suena súper natural.',
-            tip: '"No manches" = no way! (Mexico).'
-          },
-          {
-            label: 'Concerts',
-            userSay: '¡Está padrísimo tu gorro! ¿Has ido a algún concierto últimamente?',
-            reply: '¡Qué chido que dijiste "padrísimo"! Fui al Vive Latino el mes pasado, estuvo increíble.',
-            tip: '"Padrísimo" / "chido" = awesome (Mexico).'
-          }
-        ]
-      },
-      {
-        name: 'Diego',
-        country: 'Argentina',
-        level: 'Native speaker',
-        preset: 7,
-        voice: { pitch: 0.8, rate: 1.0 },
-        greeting: '¡Che, qué tal! Qué copado conectar en vivo. ¿De dónde sos?',
-        topics: [
-          {
-            label: 'Argentine slang',
-            userSay: '¡Hola Diego! Siempre escucho "che" y "copado". ¿Qué más dicen allá?',
-            reply: '¡Jaja, re bien! Decimos "re" para todo y "un montón". ¡Te sale bárbaro el acento!',
-            tip: '"Re" = very (Argentina) — "re bien", "re lindo".'
-          },
-          {
-            label: 'Football',
-            userSay: '¿Cómo se vive el fútbol allá en Buenos Aires?',
-            reply: 'Es una locura total, los domingos se para todo el país. ¡Sigamos charlando!'
-          }
-        ]
-      }
-    ]
   },
   {
     code: 'JA',
     name: 'Japanese',
     speechLang: 'ja-JP',
     voicePreview: 'はじめまして！よろしくね。',
-    guardDemo: 'インスタ @alex_tokyo をフォローしてね！電話は 090-1234-5678 だよ。',
     lilyGreeting:
       "Yahho. Textbooks make everyone sound like a 19th-century samurai. Show me you can chat casually in Tokyo.",
     lilyTopics: [
@@ -486,51 +376,12 @@ const COURSES = [
         tip: '"めっちゃヤバい" = super crazy / amazing, depending on tone.'
       }
     ],
-    peers: [
-      {
-        name: 'Kenji',
-        country: 'Japan',
-        level: 'Native speaker',
-        preset: 5,
-        voice: { pitch: 0.9, rate: 1.0 },
-        greeting: 'ヤッホー！ライブで話せて嬉しいよ。最近どう？ (Yahho! Great to talk live. How have you been?)',
-        topics: [
-          {
-            label: 'Anime & gaming',
-            userSay: 'ヤッホー、けんじ！最近は日本のアニメをよく見てるよ。 (Lately I watch a lot of anime.)',
-            reply: 'いいね！発音がすごく綺麗だよ。 (Nice! Your pronunciation is really clean.)'
-          },
-          {
-            label: 'Tokyo ramen',
-            userSay: '東京で一番おすすめのラーメン屋さんはどこ？ (Best ramen spot in Tokyo?)',
-            reply: '新宿の豚骨ラーメンがめっちゃうまいよ！ (The tonkotsu in Shinjuku is so good!)'
-          }
-        ]
-      },
-      {
-        name: 'Sora',
-        country: 'Japan',
-        level: 'Native speaker',
-        preset: 4,
-        voice: { pitch: 1.2, rate: 1.0 },
-        greeting: 'まいど！大阪からやで。気軽にしゃべろう！ (Hey from Osaka! Let\'s chat casually!)',
-        topics: [
-          {
-            label: 'Try Kansai-ben',
-            userSay: 'めっちゃ楽しそう！関西弁ってほんまに素敵やね。 (Kansai dialect is really lovely.)',
-            reply: 'うわ、「ほんまに」って言ってくれた！イントネーション完璧やん！ (Your intonation is perfect!)',
-            tip: '"ほんまに" = 本当に (really) in Kansai dialect.'
-          }
-        ]
-      }
-    ]
   },
   {
     code: 'ZH',
     name: 'Chinese',
     speechLang: 'zh-CN',
     voicePreview: '你好！很高兴认识你。',
-    guardDemo: '加我微信吧，我的手机号是 138-1234-5678！',
     lilyGreeting: "Nǐ hǎo. Everyone says tones are the hardest part — so let's test all four in a real chat.",
     lilyTopics: [
       {
@@ -546,28 +397,6 @@ const COURSES = [
         tip: '绝绝子 (juéjuézǐ) = absolutely iconic.'
       }
     ],
-    peers: [
-      {
-        name: 'Lin',
-        country: 'Taiwan',
-        level: 'Native speaker',
-        preset: 3,
-        voice: { pitch: 1.15, rate: 1.0 },
-        greeting: '哈啰！很高兴跟你连线练习中文，你今天过得怎么样？ (Hi! How is your day going?)',
-        topics: [
-          {
-            label: 'Night markets',
-            userSay: '哈啰！我超想去台北夜市吃小吃！ (I really want to try Taipei night markets!)',
-            reply: '哈哈，你的四声发音非常标准！ (Your four tones are really accurate!)'
-          },
-          {
-            label: 'Mandopop',
-            userSay: '你平时喜欢听周杰伦的歌吗？ (Do you like Jay Chou?)',
-            reply: '超喜欢！每次去KTV必点《晴天》。 (Love him! I always sing "Sunny Day" at KTV.)'
-          }
-        ]
-      }
-    ]
   }
 ];
 
@@ -758,24 +587,6 @@ const EqBars = ({ active, color = C.feather }) => (
       />
     ))}
   </span>
-);
-
-const RedactedText = ({ segments }) => (
-  <>
-    {segments.map((s, i) =>
-      typeof s === 'string' ? (
-        <span key={i}>{s}</span>
-      ) : (
-        <span
-          key={i}
-          className="inline-flex items-center gap-1 align-middle mx-0.5 px-1.5 py-[1px] rounded-md text-[11px] font-extrabold text-white"
-          style={{ background: C.eel }}
-        >
-          <Lock className="w-3 h-3" /> {s.redacted} hidden
-        </span>
-      )
-    )}
-  </>
 );
 
 /* ==========================================================================
@@ -2264,7 +2075,8 @@ export default function App() {
     return () => window.removeEventListener('message', returnToConnect);
   }, []);
   // Navigation
-  const [courseIdx, setCourseIdx] = useState(0);
+  // Duos (the live call) is Mandarin, so the demo starts on the Chinese course to match.
+  const [courseIdx, setCourseIdx] = useState(2);
   const [tab, setTab] = useState('connect'); // learn | connect | safety | profile
   const [panelOpen, setPanelOpen] = useState(true);
   const [scale, setScale] = useState(1);
@@ -2273,14 +2085,12 @@ export default function App() {
   const [avatarPreset, setAvatarPreset] = useState(2);
   const [voiceMode, setVoiceMode] = useState('synthetic'); // 'synthetic' | 'real'
   const [synthVoiceId, setSynthVoiceId] = useState('warm');
-  const [sheet, setSheet] = useState(null); // null | 'precall' | 'edit'
+  const [sheet, setSheet] = useState(null); // null | 'edit'
 
   // Call flow
-  const [phase, setPhase] = useState('idle'); // idle | ringing | matching | matched | call | recap
-  const [mode, setMode] = useState(null); // 'lily' | 'peer'
-  const [peerIdx, setPeerIdx] = useState(0);
-  const [matchStep, setMatchStep] = useState(0);
-  const [isSkip, setIsSkip] = useState(false);
+  // Lily is scripted here; calls with real learners happen in Duos (the iframe below).
+  const [phase, setPhase] = useState('idle'); // idle | ringing | call | recap
+  const [mode, setMode] = useState(null); // 'lily'
   const [seconds, setSeconds] = useState(0);
   const [transcript, setTranscript] = useState([]);
   const [partnerSpeaking, setPartnerSpeaking] = useState(false);
@@ -2289,8 +2099,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
-  const [stats, setStats] = useState({ turns: 0, phrases: 0, blocked: 0 });
-  const [rating, setRating] = useState(null);
+  const [stats, setStats] = useState({ turns: 0, phrases: 0 });
   const [toast, setToast] = useState(null);
 
   // Connect Rooms (Super)
@@ -2302,7 +2111,6 @@ export default function App() {
   const roomExitRef = useRef(null);
 
   const course = COURSES[courseIdx];
-  const peer = course.peers[peerIdx % course.peers.length];
   const synthVoice = SYNTH_VOICES.find((v) => v.id === synthVoiceId);
   const duosVoice = voiceMode === 'real' ? 'real' : synthVoiceId;
 
@@ -2319,7 +2127,7 @@ export default function App() {
       window.location.origin
     );
   }, [liveChat, avatarPreset, duosVoice]);
-  const inCallFlow = ['ringing', 'matching', 'matched', 'call', 'recap'].includes(phase);
+  const inCallFlow = ['ringing', 'call', 'recap'].includes(phase);
 
   const callToken = useRef(0);
   const topicCursor = useRef(0);
@@ -2343,9 +2151,8 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   };
   const pushLine = (line) => setTranscript((t) => [...t, { id: Date.now() + Math.random(), ...line }]);
-  const partnerVoice = () =>
-    mode === 'lily' ? { pitch: 0.8, rate: 0.95 } : peer.voice || { pitch: 1, rate: 1 };
-  const topics = () => (mode === 'lily' ? course.lilyTopics : peer.topics);
+  const partnerVoice = () => ({ pitch: 0.8, rate: 0.95 });
+  const topics = () => course.lilyTopics;
   const nextTopic = () => {
     const list = topics();
     const t = list[topicCursor.current % list.length];
@@ -2402,13 +2209,12 @@ export default function App() {
     stopSpeech();
     setTranscript([]);
     setSeconds(0);
-    setStats({ turns: 0, phrases: 0, blocked: 0 });
+    setStats({ turns: 0, phrases: 0 });
     setPartnerSpeaking(false);
     setMeSpeaking(false);
     setListening(false);
     setBusy(false);
     setKeyboardOpen(false);
-    setRating(null);
     topicCursor.current = 0;
   };
 
@@ -2426,60 +2232,6 @@ export default function App() {
       setPhase('call');
       later(() => partnerSays(course.lilyGreeting, null, token, 'lily'), 450);
     }, 2000);
-  };
-
-  const runMatching = (nextIdx, skip) => {
-    const token = ++callToken.current;
-    setMode('peer');
-    setIsSkip(skip);
-    setPeerIdx(nextIdx);
-    setMatchStep(0);
-    setPhase('matching');
-    const step = skip ? 280 : 520;
-    [1, 2, 3, 4].forEach((n) =>
-      later(() => {
-        if (callToken.current === token) setMatchStep(n);
-      }, step * n)
-    );
-    later(() => {
-      if (callToken.current !== token) return;
-      playDuoSound('match');
-      setPhase('matched');
-    }, step * 4 + 450);
-    later(() => {
-      if (callToken.current !== token) return;
-      playDuoSound('connect');
-      setPhase('call');
-      const p = course.peers[nextIdx % course.peers.length];
-      later(() => {
-        if (callToken.current !== token) return;
-        pushLine({ who: 'them', text: p.greeting });
-        setPartnerSpeaking(true);
-        speakLine(p.greeting, { lang: course.speechLang, ...(p.voice || {}) }).then(() => {
-          if (callToken.current === token) setPartnerSpeaking(false);
-        });
-      }, 450);
-    }, step * 4 + 2100);
-  };
-
-  const startPeerMatch = () => {
-    resetCall();
-    setSheet(null);
-    runMatching(0, false);
-  };
-
-  const nextPartner = () => {
-    if (phase !== 'call' || mode !== 'peer') return;
-    stopSpeech();
-    clearTimers();
-    setTranscript([]);
-    setSeconds(0);
-    setPartnerSpeaking(false);
-    setMeSpeaking(false);
-    setBusy(false);
-    topicCursor.current = 0;
-    playDuoSound('pop');
-    runMatching((peerIdx + 1) % course.peers.length, true);
   };
 
   const hangUp = () => {
@@ -2511,34 +2263,13 @@ export default function App() {
     if (phase !== 'call') return;
     const token = callToken.current;
 
-    // Duo Guardian: catch personal info before it reaches a real person
-    if (mode === 'peer') {
-      const redaction = redactPII(text);
-      if (redaction) {
-        playDuoSound('block');
-        pushLine({ who: 'me', segments: redaction.segments });
-        pushLine({
-          who: 'guard',
-          text: `Duo Guardian muted ${redaction.count === 1 ? 'personal info' : `${redaction.count} pieces of personal info`} before ${peer.name} could hear it.`
-        });
-        setStats((s) => ({ ...s, blocked: s.blocked + redaction.count }));
-        showToast('Personal info blocked');
-        return;
-      }
-    }
-
     if (busy) return;
     playDuoSound('pop');
     setBusy(true);
-    pushLine({ who: 'me', text, voice: mode === 'peer' ? voiceMode : null });
+    pushLine({ who: 'me', text });
     setStats((s) => ({ ...s, turns: s.turns + 1 }));
     setMeSpeaking(true);
-    if (mode === 'peer' && voiceMode === 'synthetic') {
-      // Demo what the partner hears: your words in the synthetic voice
-      await speakLine(text, { lang: course.speechLang, pitch: synthVoice.pitch, rate: synthVoice.rate });
-    } else {
-      await sleep(900);
-    }
+    await sleep(900);
     if (callToken.current !== token) return;
     setMeSpeaking(false);
     await sleep(350);
@@ -2601,21 +2332,6 @@ export default function App() {
     userSays(text);
   };
 
-  const triggerGuardianDemo = () => {
-    if (phase !== 'call' || mode !== 'peer') {
-      showToast('Start a call with a real person first');
-      return;
-    }
-    userSays(course.guardDemo);
-  };
-
-  const toggleVoiceInCall = () => {
-    const next = voiceMode === 'synthetic' ? 'real' : 'synthetic';
-    setVoiceMode(next);
-    playDuoSound('pop');
-    showToast(next === 'real' ? `${peer.name} now hears your real voice` : `Synthetic voice on (${synthVoice.label})`);
-  };
-
   const previewVoice = (v) => {
     playDuoSound('pop');
     speakLine(course.voicePreview, { lang: course.speechLang, pitch: v.pitch, rate: v.rate });
@@ -2625,7 +2341,6 @@ export default function App() {
     if (inCallFlow || inRoom) return;
     playDuoSound('pop');
     setCourseIdx(idx);
-    setPeerIdx(0);
   };
 
   // ---- presenter keyboard shortcuts ---------------------------------------------
@@ -2663,42 +2378,30 @@ export default function App() {
 
   // ---- design tool: jump to any screen (dev only; stripped from builds) ----------
   if (import.meta.env.DEV) {
-    const sampleCall = (who) => {
-      const topic = (who === 'lily' ? course.lilyTopics : course.peers[0].topics)[0];
+    const sampleCall = () => {
+      const topic = course.lilyTopics[0];
       const lines = [
-        { who: 'them', text: who === 'lily' ? course.lilyGreeting : course.peers[0].greeting },
+        { who: 'them', text: course.lilyGreeting },
         { who: 'me', text: topic.userSay },
         { who: 'them', text: topic.reply, tip: topic.tip },
       ];
-      const redaction = who === 'peer' && redactPII(course.guardDemo);
-      if (redaction) {
-        lines.push({ who: 'me', segments: redaction.segments });
-        lines.push({ who: 'guard', text: `Duo Guardian muted personal info before ${course.peers[0].name} could hear it.` });
-      }
       setTranscript(lines.map((l, i) => ({ id: i, ...l })));
       setSeconds(94);
-      setStats({ turns: 2, phrases: 1, blocked: redaction ? redaction.count : 0 });
+      setStats({ turns: 2, phrases: 1 });
     };
-    const flow = (m, p, extra) => () => { setMode(m); setPeerIdx(0); setPhase(p); extra?.(); };
+    const flow = (m, p, extra) => () => { setMode(m); setPhase(p); extra?.(); };
     const screens = {
       'Home tabs': {
         'Connect': () => setTab('connect'),
         'Learn': () => setTab('learn'),
         'Safety': () => setTab('safety'),
         'Profile': () => setTab('profile'),
-        'Before you connect (sheet)': () => setSheet('precall'),
         'Call identity (sheet)': () => setSheet('edit'),
       },
       'Call Lily': {
         'Ringing': flow('lily', 'ringing'),
-        'In call': flow('lily', 'call', () => sampleCall('lily')),
-        'Recap': flow('lily', 'recap', () => sampleCall('lily')),
-      },
-      'Real person': {
-        'Matching': flow('peer', 'matching', () => setMatchStep(2)),
-        'Matched': flow('peer', 'matched', () => setMatchStep(4)),
-        'In call (with Guardian)': flow('peer', 'call', () => sampleCall('peer')),
-        'Recap': flow('peer', 'recap', () => sampleCall('peer')),
+        'In call': flow('lily', 'call', sampleCall),
+        'Recap': flow('lily', 'recap', sampleCall),
       },
       'Connect Rooms': {
         'Paywall': () => setRoomStep('paywall'),
@@ -2726,7 +2429,7 @@ export default function App() {
     };
   }
 
-  keyRef.current = { phase, sheet, startLily, hangUp, nextPartner, triggerGuardianDemo, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat };
+  keyRef.current = { phase, sheet, startLily, hangUp, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat };
   useEffect(() => {
     const onKey = (e) => {
       const k = keyRef.current;
@@ -2750,9 +2453,7 @@ export default function App() {
       else if (key === 'u') {
         setSubscribed(false);
         showToast('Paywall reset');
-      } else if (key === 'g') k.triggerGuardianDemo();
-      else if (key === 'n') k.nextPartner();
-      else if (key === 'h') setPanelOpen((o) => !o);
+      } else if (key === 'h') setPanelOpen((o) => !o);
       else if (['1', '2', '3'].includes(key) && k.phase === 'idle') k.switchCourse(Number(key) - 1);
     };
     window.addEventListener('keydown', onKey);
@@ -2767,7 +2468,7 @@ export default function App() {
   /* ========================================================================
      RENDER: SCREENS
      ======================================================================== */
-  const darkStatus = phase === 'matching' || phase === 'matched' || phase === 'ringing' || inRoom;
+  const darkStatus = phase === 'ringing' || inRoom;
 
   const StatusBar = () => (
     <div
@@ -2893,101 +2594,69 @@ export default function App() {
     );
   };
 
-  const IdentitySummary = ({ compact }) => (
-    <div className={`duo-card ${compact ? 'p-3' : 'p-3.5'}`}>
-      <div className="flex items-center gap-3">
-        <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0" style={{ background: AVATAR_BG[avatarPreset] }}>
-          <PeerAvatar preset={avatarPreset} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-[15px] font-black" style={{ color: C.eel }}>
-            Your call identity
-          </div>
-          <div className="flex flex-wrap gap-1.5 mt-1">
-            <span
-              className="inline-flex items-center gap-1 text-[12px] font-extrabold px-2 py-0.5 rounded-lg"
-              style={{ background: C.seaSponge, color: C.featherDark }}
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-              Avatar only
-            </span>
-            <span
-              className="inline-flex items-center gap-1 text-[12px] font-extrabold px-2 py-0.5 rounded-lg"
-              style={{ background: C.iguana, color: C.macawDark }}
-            >
-              <AudioLines className="w-3.5 h-3.5" />
-              {voiceMode === 'synthetic' ? `${synthVoice.label} voice` : 'Real voice'}
-            </span>
-          </div>
-        </div>
-        <button
-          onClick={() => {
-            playDuoSound('pop');
-            setSheet('edit');
-          }}
-          className="text-[13px] font-black uppercase tracking-wide px-1"
-          style={{ color: C.macaw }}
-        >
-          Edit
-        </button>
+  const IdentitySummary = () => (
+    <div className="duo-card p-3 flex items-center gap-3">
+      <div className="w-11 h-11 rounded-xl overflow-hidden shrink-0" style={{ background: AVATAR_BG[avatarPreset] }}>
+        <PeerAvatar preset={avatarPreset} />
       </div>
+      <div className="flex-1 min-w-0 text-[15px] font-black" style={{ color: C.eel }}>
+        You
+        <span className="font-bold" style={{ color: C.wolf }}>
+          {' · '}
+          {voiceMode === 'synthetic' ? `${synthVoice.label} voice` : 'Real voice'}
+        </span>
+      </div>
+      <button
+        onClick={() => {
+          playDuoSound('pop');
+          setSheet('edit');
+        }}
+        aria-label="Edit how you appear"
+        className="text-[13px] font-black uppercase tracking-wide px-2 min-h-[44px]"
+        style={{ color: C.macaw }}
+      >
+        Edit
+      </button>
     </div>
   );
 
+  // One featured option (the live call), with Lily and Rooms as rows around it:
+  // a ladder from no-stakes AI practice to a 3-minute call to open group rooms.
+  const OptionRow = ({ onClick, art, title, chip, trailing }) => (
+    <button onClick={onClick} className="duo-card duo-card-press w-full flex items-center gap-3 px-3.5 py-3 text-left">
+      <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0">{art}</div>
+      <span className="flex-1 min-w-0 flex items-center gap-2 text-[17px] font-black" style={{ color: C.eel }}>
+        {title}
+        {chip}
+      </span>
+      {trailing}
+      <ChevronRight className="w-5 h-5 shrink-0" style={{ color: C.hare }} strokeWidth={3} aria-hidden="true" />
+    </button>
+  );
+
   const ConnectTab = () => (
-    <div className="px-4 pt-4 pb-6 space-y-4">
-      <div className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
-        <h1 className="text-[22px] font-black leading-tight">Duo Talk</h1>
-        <p className="text-[15px] font-bold mt-1 pr-4 leading-snug">Talk with Lily or a real learner. Your avatar does the talking.</p>
-      </div>
+    <div className="px-4 pt-3 pb-6 space-y-3">
+      <h1 className="text-[26px] font-black leading-tight" style={{ color: C.eel }}>
+        Duo Talk
+      </h1>
 
-      {/* Option 1 — Lily */}
-      <div className="duo-card duo-card-press p-4" onClick={startLily}>
+      {/* Featured: a live call with another learner (Duos) */}
+      <div className="duo-card duo-card-press p-4" onClick={openLiveChat}>
         <div className="flex items-center gap-3.5">
-          <div className="w-[76px] h-[76px] rounded-2xl overflow-hidden shrink-0 border-2" style={{ borderColor: '#E6DEFF' }}>
-            <LilyAvatarSVG isCardIcon />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-[19px] font-black leading-tight flex items-center gap-2" style={{ color: C.eel }}>
-              Talk with Lily
-              <span className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
-                AI
-              </span>
-            </h2>
-          </div>
-        </div>
-        <button
-          className="duo-btn duo-purple w-full mt-4 py-3 text-[14px]"
-          onClick={(e) => {
-            e.stopPropagation();
-            startLily();
-          }}
-        >
-          Call Lily
-        </button>
-      </div>
-
-      {/* Option 2 — Real person */}
-      <div
-        className="duo-card duo-card-press p-4"
-        onClick={openLiveChat}
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="relative w-[76px] h-[76px] shrink-0">
-            <div className="absolute left-0 top-0 w-[54px] h-[54px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
+          <div className="relative w-[76px] h-[70px] shrink-0">
+            <div className="absolute left-0 top-0 w-[50px] h-[50px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
               <PeerAvatar preset={0} />
             </div>
-            <div className="absolute right-0 bottom-0 w-[54px] h-[54px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[1] }}>
+            <div className="absolute right-0 bottom-0 w-[50px] h-[50px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[1] }}>
               <PeerAvatar preset={1} />
             </div>
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-[19px] font-black leading-tight" style={{ color: C.eel }}>
-              Talk with a real person
+              Talk with a learner
             </h2>
-            <p className="inline-flex items-center gap-1.5 text-[14px] font-bold mt-0.5" style={{ color: C.featherDark }}>
-              <span className="w-2 h-2 rounded-full" style={{ background: C.feather }} />
-              42,810 online
+            <p className="text-[14px] font-bold mt-0.5" style={{ color: C.wolf }}>
+              3-min voice call · Mandarin
             </p>
           </div>
         </div>
@@ -2999,70 +2668,48 @@ export default function App() {
             openLiveChat();
           }}
         >
-          Duos
+          Start
         </button>
       </div>
 
-      {/* Option 3 — Rooms (Super) */}
-      <div className="duo-card duo-card-press p-4" onClick={openRooms}>
-        <div className="relative rounded-xl overflow-hidden" style={{ height: 112, background: '#EBCB9F' }}>
-          <svg width="100%" height="100%" viewBox="0 0 300 112" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0 }}>
-            <rect width="300" height="112" fill="#EBCB9F" />
-            {[0, 1, 2, 3, 4].map((i) => (
-              <line key={i} x1="0" y1={i * 24 + 12} x2="300" y2={i * 24 + 12} stroke="#D9AE7B" strokeWidth="2" />
-            ))}
-            <rect x="40" y="14" width="190" height="84" rx="18" fill="#BDEB9B" />
-            <rect x="70" y="80" width="130" height="26" rx="10" fill="#1CB0F6" />
-            <rect x="70" y="96" width="130" height="10" rx="5" fill="#1899D6" />
-            <rect x="112" y="34" width="50" height="22" rx="8" fill="#B07A4F" />
-            <circle cx="262" cy="30" r="16" fill="#58CC02" />
-            <circle cx="262" cy="34" r="12" fill="#C46A3A" />
-            <circle cx="250" cy="90" r="40" fill="#FFE9A8" opacity=".5" />
-            <circle cx="104" cy="48" r="44" fill="none" stroke="rgba(88,167,0,.55)" strokeWidth="3" strokeDasharray="6 6" />
-          </svg>
-          {[
-            { p: ROSTER[0], x: 70, y: 18 },
-            { p: ROSTER[3], x: 108, y: 44 },
-            { p: ROSTER[5], x: 56, y: 56 },
-            { p: ROSTER[6], x: 214, y: 50 }
-          ].map(({ p, x, y }) => (
-            <div key={p.id} style={{ position: 'absolute', left: x, top: y, width: 34, height: 34, borderRadius: 17, overflow: 'hidden', border: `3px solid ${p.ring}`, background: '#fff' }}>
-              <PeerAvatar preset={p.preset} crop />
+      {OptionRow({
+        onClick: startLily,
+        art: <LilyAvatarSVG isCardIcon />,
+        title: 'Call Lily',
+        chip: (
+          <span aria-hidden="true" className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
+            AI
+          </span>
+        )
+      })}
+
+      {OptionRow({
+        onClick: openRooms,
+        art: (
+          <div className="w-full h-full flex items-center justify-center" style={{ background: '#BDEB9B' }}>
+            <div style={{ width: 30, height: 30, borderRadius: 15, overflow: 'hidden', border: `3px solid ${ROSTER[0].ring}`, background: '#fff' }}>
+              <PeerAvatar preset={ROSTER[0].preset} crop />
             </div>
-          ))}
-          <div style={{ position: 'absolute', left: 230, top: 18, background: '#fff', borderRadius: 10, padding: '2px 7px', fontSize: 11, fontWeight: 900, color: C.eel, border: `2px solid ${C.swan}` }}>¡Hola!</div>
-          <span className="super-chip" style={{ position: 'absolute', left: 8, top: 8 }}>
+          </div>
+        ),
+        title: 'Rooms',
+        chip: (
+          <span aria-hidden="true" className="super-chip">
             SUPER
           </span>
-        </div>
-        <div className="mt-3">
-          <h2 className="text-[19px] font-black leading-tight" style={{ color: C.eel }}>
-            Join a room
-          </h2>
-        </div>
-        <button
-          className="duo-btn duo-super w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2"
-          onClick={(e) => {
-            e.stopPropagation();
-            openRooms();
-          }}
-        >
-          {!subscribed && <Lock className="w-4 h-4" strokeWidth={3} />} {subscribed ? 'Enter a room' : 'Unlock with Super'}
-        </button>
-      </div>
+        ),
+        trailing: !subscribed && <Lock className="w-4 h-4 shrink-0" style={{ color: C.hare }} strokeWidth={3} aria-hidden="true" />
+      })}
 
-      {IdentitySummary({})}
+      {IdentitySummary()}
 
       <button
         onClick={() => goTab('safety')}
-        className="duo-chip w-full flex items-center gap-3 p-3 rounded-2xl border-2 text-left"
-        style={{ background: C.iguana, borderColor: C.blueJay, boxShadow: `0 4px 0 ${C.blueJay}` }}
+        className="flex items-center gap-2 px-1 min-h-[44px] text-[15px] font-extrabold"
+        style={{ color: C.macawDark }}
       >
-        <ShieldCheck className="w-6 h-6 shrink-0" style={{ color: C.macaw }} strokeWidth={2.5} />
-        <span className="flex-1 text-[15px] font-extrabold leading-snug" style={{ color: C.humpback }}>
-          How we keep calls safe
-        </span>
-        <ChevronRight className="w-5 h-5 shrink-0" style={{ color: C.macaw }} />
+        <ShieldCheck className="w-5 h-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+        Safety
       </button>
     </div>
   );
@@ -3116,7 +2763,7 @@ export default function App() {
                 )}
                 <button
                   onClick={() => {
-                    if (n.kind === 'connect') goTab('connect');
+                    if (n.kind === 'connect') openLiveChat();
                     else if (n.kind === 'done') showToast('Lesson complete');
                     else showToast('Finish the lessons above to unlock');
                   }}
@@ -3144,7 +2791,7 @@ export default function App() {
     const items = [
       { icon: Users, bg: C.seaSponge, fg: C.featherDark, title: 'Age-verified matching', body: 'Adults, teens and kids are matched separately. Minors are never matched with adults.' },
       { icon: EyeOff, bg: '#F3E5FF', fg: C.beetleDark, title: 'Avatars only', body: 'Your avatar talks for you. Duo Talk never uses your camera.' },
-      { icon: AudioLines, bg: C.iguana, fg: C.macawDark, title: 'Your voice, your choice', body: 'Use your real voice or a synthetic one. You can switch during a call.' },
+      { icon: AudioLines, bg: C.iguana, fg: C.macawDark, title: 'Change your voice', body: 'Use your real voice or a changed one. Pick before each call.' },
       { icon: ShieldAlert, bg: '#FFE5E5', fg: C.cardinalDark, title: 'Personal info filter', body: 'Phone numbers, addresses and social handles are muted in real time before your partner hears them.' },
       { icon: Flag, bg: '#FFF4CC', fg: '#B38600', title: 'One-tap report & block', body: 'End the call and report in one step. Our safety team reviews every report.' }
     ];
@@ -3158,8 +2805,7 @@ export default function App() {
           <ChevronLeft className="w-5 h-5" strokeWidth={3} /> Back
         </button>
         <div className="rounded-2xl p-4 text-white" style={{ background: C.macaw, boxShadow: `0 4px 0 ${C.macawDark}` }}>
-          <h2 className="text-[22px] font-black leading-tight">Staying safe</h2>
-          <p className="text-[15px] font-bold mt-1 leading-snug">These protections are on for every call and room.</p>
+          <h2 className="text-[22px] font-black leading-tight">Safety</h2>
         </div>
         {items.map(({ icon, bg, fg, title, body }) => (
           <div key={title} className="duo-card p-3.5 flex items-start gap-3">
@@ -3213,24 +2859,19 @@ export default function App() {
           </div>
         ))}
       </div>
-      {IdentitySummary({})}
+      {IdentitySummary()}
     </div>
   );
 
-  /* ---- Pre-call identity sheet ---------------------------------------------- */
+  /* ---- Call identity sheet ---------------------------------------------------- */
   const IdentitySheet = () => (
     <div className="absolute inset-0 z-40 flex flex-col justify-end fade-in" style={{ background: 'rgba(0,0,0,.45)' }} onClick={() => setSheet(null)}>
       <div className="slide-up bg-white rounded-t-[28px] px-5 pt-3 pb-8" onClick={(e) => e.stopPropagation()}>
         <div className="w-10 h-1.5 rounded-full mx-auto mb-3" style={{ background: C.swan }} />
         <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-[22px] font-black leading-tight" style={{ color: C.eel }}>
-              {sheet === 'precall' ? 'Before you connect' : 'Your call identity'}
-            </h2>
-            <p className="text-[14px] font-bold mt-0.5" style={{ color: C.wolf }}>
-              Choose how your partner sees and hears you.
-            </p>
-          </div>
+          <h2 className="text-[22px] font-black leading-tight" style={{ color: C.eel }}>
+            How you appear
+          </h2>
           <button onClick={() => setSheet(null)} aria-label="Close" className="p-1 -mr-1">
             <X className="w-6 h-6" style={{ color: C.hare }} strokeWidth={3} />
           </button>
@@ -3275,8 +2916,8 @@ export default function App() {
           </div>
           <div className="grid grid-cols-2 gap-2 mt-1.5">
             {[
-              { id: 'synthetic', label: 'Synthetic', sub: 'Disguises your voice' },
-              { id: 'real', label: 'Real voice', sub: 'Sounds like you' }
+              { id: 'synthetic', label: 'Changed voice' },
+              { id: 'real', label: 'Real voice' }
             ].map((o) => {
               const active = voiceMode === o.id;
               return (
@@ -3295,9 +2936,6 @@ export default function App() {
                 >
                   <div className="text-[15px] font-black" style={{ color: active ? C.macawDark : C.eel }}>
                     {o.label}
-                  </div>
-                  <div className="text-[12px] font-bold" style={{ color: active ? C.macaw : C.wolf }}>
-                    {o.sub}
                   </div>
                 </button>
               );
@@ -3330,27 +2968,15 @@ export default function App() {
           )}
         </div>
 
-        {sheet === 'precall' ? (
-          <>
-            <div className="flex items-center gap-2 mt-5 text-[12px] font-bold" style={{ color: C.wolf }}>
-              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: C.feather }} />
-              You’ll be matched with verified adults who speak or are learning {course.name}.
-            </div>
-            <button className="duo-btn duo-green w-full mt-3 py-3.5 text-[15px]" onClick={startPeerMatch}>
-              Find a partner
-            </button>
-          </>
-        ) : (
-          <button
-            className="duo-btn duo-blue w-full mt-5 py-3.5 text-[15px]"
-            onClick={() => {
-              playDuoSound('pop');
-              setSheet(null);
-            }}
-          >
-            Save
-          </button>
-        )}
+        <button
+          className="duo-btn duo-green w-full mt-5 py-3.5 text-[15px]"
+          onClick={() => {
+            playDuoSound('pop');
+            setSheet(null);
+          }}
+        >
+          Save
+        </button>
       </div>
     </div>
   );
@@ -3366,24 +2992,19 @@ export default function App() {
         <div className="text-[13px] font-black tracking-[0.2em] super-text">SUPER DUOLINGO</div>
         <h2 className="text-[26px] font-black leading-tight mt-1">Practice in live rooms</h2>
         <p className="text-[15px] font-bold mt-1.5 leading-snug" style={{ color: '#B9C7E6' }}>
-          Talk with learners and native speakers in a shared room. Walk up to someone to start a conversation.
+          Walk up to someone in a shared room and start talking.
         </p>
         <div className="mt-5 space-y-3">
           {[
-            ['Unlimited rooms', 'Join one-on-one or group conversations'],
-            ['People at your level', 'Matched by language, level and what you can teach'],
-            ['The same safety protections', 'Your avatar, voice choice and the personal info filter']
-          ].map(([t, sub]) => (
+            'Unlimited rooms',
+            'Matched to your level',
+            'Same avatar and voice settings'
+          ].map((t) => (
             <div key={t} className="flex items-start gap-3">
               <span className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 super-grad">
                 <Check className="w-4 h-4 text-white" strokeWidth={4} />
               </span>
-              <div>
-                <div className="text-[15px] font-black">{t}</div>
-                <div className="text-[13px] font-bold" style={{ color: '#8FA3C8' }}>
-                  {sub}
-                </div>
-              </div>
+              <div className="text-[15px] font-black leading-7">{t}</div>
             </div>
           ))}
         </div>
@@ -3408,11 +3029,8 @@ export default function App() {
             <div>
               <span className="super-chip">SUPER</span>
               <h2 className="text-[22px] font-black leading-tight mt-1.5" style={{ color: C.eel }}>
-                Set up your room profile
+                Room settings
               </h2>
-              <p className="text-[15px] font-bold mt-0.5" style={{ color: C.wolf }}>
-                We’ll match you with people at your level.
-              </p>
             </div>
             <button onClick={() => setRoomStep(null)} aria-label="Close" className="p-1 -mr-1">
               <X className="w-6 h-6" style={{ color: C.hare }} strokeWidth={3} />
@@ -3540,101 +3158,15 @@ export default function App() {
     </div>
   );
 
-  /* ---- Matching -------------------------------------------------------------- */
-  const MatchingScreen = () => {
-    const steps = [
-      `${course.name} speakers`,
-      'Similar speaking level',
-      'Verified adults (18+)',
-      voiceMode === 'synthetic' ? 'Avatar and synthetic voice on' : 'Avatar on, real voice'
-    ];
-    const matched = phase === 'matched';
-    return (
-      <div className="absolute inset-0 z-30 flex flex-col items-center text-white fade-in px-6" style={{ background: C.night }}>
-        <div className="mt-[140px] relative w-40 h-40 flex items-center justify-center">
-          {!matched && (
-            <>
-              <span className="absolute inset-0 rounded-full ring-pulse" style={{ background: C.feather }} />
-              <span className="absolute inset-0 rounded-full ring-pulse" style={{ background: C.feather, animationDelay: '.6s' }} />
-              <span className="absolute inset-0 rounded-full ring-pulse" style={{ background: C.feather, animationDelay: '1.2s' }} />
-            </>
-          )}
-          {matched ? (
-            <div className="flex items-center pop-in">
-              <div className="w-28 h-28 rounded-3xl overflow-hidden border-4 border-white -rotate-6 relative z-10" style={{ background: AVATAR_BG[avatarPreset] }}>
-                <PeerAvatar preset={avatarPreset} />
-              </div>
-              <div className="w-28 h-28 rounded-3xl overflow-hidden border-4 -ml-5 rotate-6" style={{ borderColor: C.feather, background: AVATAR_BG[peer.preset] }}>
-                <PeerAvatar preset={peer.preset} />
-              </div>
-            </div>
-          ) : (
-            <div className="relative w-28 h-28 rounded-3xl overflow-hidden border-4 border-white" style={{ background: AVATAR_BG[avatarPreset] }}>
-              <PeerAvatar preset={avatarPreset} />
-            </div>
-          )}
-        </div>
-
-        {matched ? (
-          <div className="text-center mt-10 rise-in">
-            <h2 className="text-[28px] font-black">Say hi to {peer.name}!</h2>
-            <p className="text-[15px] font-bold mt-1" style={{ color: '#8FA3AD' }}>
-              {peer.level} from {peer.country}
-            </p>
-            <p className="text-[13px] font-bold mt-6 flex items-center justify-center gap-2" style={{ color: '#8FA3AD' }}>
-              <span className="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: C.feather, borderTopColor: 'transparent' }} />
-              Connecting…
-            </p>
-          </div>
-        ) : (
-          <>
-            <h2 className="text-[24px] font-black mt-12 text-center">{isSkip ? 'Finding someone new…' : 'Finding your partner…'}</h2>
-            <div className="mt-6 w-full max-w-[280px] space-y-2.5">
-              {steps.map((s, i) => {
-                const done = matchStep > i;
-                return (
-                  <div
-                    key={s}
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border-2 transition-all"
-                    style={{
-                      borderColor: done ? C.nightBorder : 'transparent',
-                      background: done ? C.nightCard : 'transparent',
-                      opacity: done ? 1 : 0.35
-                    }}
-                  >
-                    <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: done ? C.feather : C.nightBorder }}>
-                      <Check className="w-4 h-4 text-white" strokeWidth={4} />
-                    </span>
-                    <span className="text-[14px] font-extrabold">{s}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        <button className="duo-btn duo-ghost-dark absolute bottom-12 left-6 right-6 py-3.5 text-[15px]" onClick={hangUp}>
-          Cancel
-        </button>
-      </div>
-    );
-  };
-
   /* ---- In-call ------------------------------------------------------------------ */
   const CallScreen = () => {
-    const isLily = mode === 'lily';
-    const stageBg = isLily ? '#E6DEFF' : AVATAR_BG[peer.preset];
-    const chipList = isLily ? course.lilyTopics : peer.topics;
+    const chipList = course.lilyTopics;
     return (
-      <div className="absolute inset-0 z-30 flex flex-col fade-in" style={{ background: stageBg }}>
-        {/* Partner avatar stage */}
+      <div className="absolute inset-0 z-30 flex flex-col fade-in" style={{ background: '#E6DEFF' }}>
+        {/* Lily stage */}
         <div className="absolute inset-x-0 top-[96px] h-[400px] flex items-center justify-center pointer-events-none">
           <div className="w-full h-full">
-            {isLily ? (
-              <LilyAvatarSVG isSpeaking={partnerSpeaking} />
-            ) : (
-              <PeerAvatar preset={peer.preset} isSpeaking={partnerSpeaking} contain />
-            )}
+            <LilyAvatarSVG isSpeaking={partnerSpeaking} />
           </div>
         </div>
 
@@ -3650,44 +3182,24 @@ export default function App() {
             </div>
             <div className="bg-white/95 rounded-2xl px-3 py-2 border-2" style={{ borderColor: 'rgba(0,0,0,.06)' }}>
               <div className="text-[16px] font-black leading-tight flex items-center gap-1.5" style={{ color: C.eel }}>
-                {isLily ? 'Lily' : peer.name}
-                {isLily ? (
-                  <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
-                    AI
-                  </span>
-                ) : (
-                  <ShieldCheck className="w-4 h-4" style={{ color: C.feather }} strokeWidth={3} />
-                )}
+                Lily
+                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
+                  AI
+                </span>
               </div>
               <div className="text-[12px] font-bold" style={{ color: C.wolf }}>
-                {isLily ? (
-                  <>
-                    <CourseFlag code={course.code} width={16} className="mr-1 -mt-0.5" />
-                    {course.name}
-                  </>
-                ) : (
-                  `${peer.country}, verified 18+`
-                )}
+                <CourseFlag code={course.code} width={16} className="mr-1 -mt-0.5" />
+                {course.name}
               </div>
             </div>
-            {!isLily && (
-              <button className="duo-btn duo-white px-3 py-1.5 text-[12px] flex items-center gap-1.5 !rounded-xl" onClick={nextPartner}>
-                <SkipForward className="w-4 h-4" strokeWidth={3} /> Next
-              </button>
-            )}
           </div>
-
         </div>
 
         {/* Bottom panel */}
         <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
-          {/* Self view — small, bottom-right corner, sits just above the panel */}
-          <button
-            type="button"
-            disabled={isLily}
-            onClick={isLily ? undefined : toggleVoiceInCall}
-            aria-label={isLily ? undefined : voiceMode === 'synthetic' ? `Synthetic voice on. Switch to real voice` : 'Real voice on. Switch to synthetic voice'}
-            className="absolute rounded-2xl overflow-hidden border-white shadow-lg text-left p-0"
+          {/* Self view: small, bottom-right corner, just above the panel */}
+          <div
+            className="absolute rounded-2xl overflow-hidden border-white shadow-lg"
             style={{
               right: 16,
               bottom: 'calc(100% + 12px)',
@@ -3701,18 +3213,9 @@ export default function App() {
               <PeerAvatar preset={avatarPreset} isSpeaking={meSpeaking} />
             </div>
             <div className="bg-white px-1 py-0.5 flex items-center justify-center gap-1 font-black uppercase" style={{ color: C.wolf, fontSize: 9 }}>
-              {!isLily && voiceMode === 'synthetic' ? (
-                <>
-                  <AudioLines className="w-3 h-3" style={{ color: C.macaw }} /> {synthVoice.label}
-                </>
-              ) : (
-                <>
-                  <Mic className="w-3 h-3" /> {isLily ? 'You' : 'Real'}
-                </>
-              )}
-              {!isLily && <ArrowLeftRight className="w-3 h-3" style={{ color: C.macaw }} strokeWidth={3} />}
+              <Mic className="w-3 h-3" /> You
             </div>
-          </button>
+          </div>
 
           {/* Transcript */}
           <div
@@ -3721,18 +3224,8 @@ export default function App() {
             style={{ maskImage: 'linear-gradient(transparent, #000 20px)', WebkitMaskImage: 'linear-gradient(transparent, #000 20px)' }}
           >
             {transcript.map((line) => {
-              if (line.who === 'guard') {
-                return (
-                  <div key={line.id} className="rise-in flex items-start gap-2 p-2.5 rounded-xl border-2" style={{ background: '#FFF0F0', borderColor: '#FFC9C9' }}>
-                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: C.cardinal }} strokeWidth={2.75} />
-                    <span className="text-[12px] font-extrabold leading-snug" style={{ color: C.cardinalDark }}>
-                      {line.text}
-                    </span>
-                  </div>
-                );
-              }
               const me = line.who === 'me';
-              const { main, sub } = line.text ? splitSub(line.text) : { main: null, sub: null };
+              const { main, sub } = splitSub(line.text);
               return (
                 <div key={line.id} className={`rise-in flex flex-col ${me ? 'items-end' : 'items-start'}`}>
                   <div
@@ -3743,18 +3236,13 @@ export default function App() {
                         : { background: C.polar, borderColor: C.swan, color: C.eel, borderBottomLeftRadius: 6 }
                     }
                   >
-                    {line.segments ? <RedactedText segments={line.segments} /> : main}
+                    {main}
                     {sub && (
                       <div className="text-[12px] font-bold mt-0.5" style={{ color: me ? C.macaw : C.wolf }}>
                         {sub}
                       </div>
                     )}
                   </div>
-                  {me && line.voice === 'synthetic' && (
-                    <span className="text-[10px] font-black uppercase mt-0.5 flex items-center gap-1" style={{ color: C.hare }}>
-                      <AudioLines className="w-3 h-3" /> Sent in synthetic voice
-                    </span>
-                  )}
                   {line.tip && (
                     <span className="mt-1 inline-flex items-start gap-1 text-[12px] font-extrabold px-2 py-1 rounded-lg max-w-[86%]" style={{ background: '#FFF4CC', color: '#A37A00' }}>
                       <Sparkles className="w-3.5 h-3.5 shrink-0 mt-[1px]" /> {line.tip}
@@ -3848,7 +3336,7 @@ export default function App() {
                 onClick={onSpeakPress}
               >
                 <Mic className="w-5 h-5" strokeWidth={3} />
-                {listening ? 'Listening' : busy ? `${isLily ? 'Lily' : peer.name}'s turn` : 'Tap to speak'}
+                {listening ? 'Listening' : busy ? "Lily's turn" : 'Tap to speak'}
               </button>
             )}
 
@@ -3868,7 +3356,6 @@ export default function App() {
 
   /* ---- Recap ------------------------------------------------------------------- */
   const RecapScreen = () => {
-    const isLily = mode === 'lily';
     const tiles = [
       { label: 'Time', value: fmt(seconds), color: C.macaw, icon: Clock },
       { label: 'Turns', value: stats.turns, color: C.feather, icon: MessageCircle },
@@ -3877,16 +3364,13 @@ export default function App() {
     return (
       <div className="absolute inset-0 z-30 bg-white flex flex-col items-center px-6 fade-in">
         <div className="mt-[110px] relative">
-          <div className="w-36 h-36 rounded-[32px] overflow-hidden border-4 pop-in" style={{ borderColor: isLily ? C.beetle : C.feather, background: isLily ? '#E6DEFF' : AVATAR_BG[peer.preset] }}>
-            {isLily ? <LilyAvatarSVG isCardIcon /> : <PeerAvatar preset={peer.preset} />}
+          <div className="w-36 h-36 rounded-[32px] overflow-hidden border-4 pop-in" style={{ borderColor: C.beetle, background: '#E6DEFF' }}>
+            <LilyAvatarSVG isCardIcon />
           </div>
         </div>
         <h2 className="text-[28px] font-black mt-6 text-center" style={{ color: C.bee, textShadow: `0 2px 0 ${C.beeDark}33` }}>
-          Great conversation!
+          {stats.turns >= 3 ? 'Great conversation!' : 'Nice start!'}
         </h2>
-        <p className="text-[15px] font-bold mt-1 text-center" style={{ color: C.wolf }}>
-          You talked with {isLily ? 'Lily' : peer.name} in {course.name}.
-        </p>
 
         <div className="grid grid-cols-3 gap-2.5 w-full mt-7">
           {tiles.map(({ label, value, color, icon: Icon }, i) => (
@@ -3901,43 +3385,6 @@ export default function App() {
             </div>
           ))}
         </div>
-
-        {!isLily && (
-          <div className="w-full mt-6 duo-card p-3.5">
-            <div className="text-[15px] font-black" style={{ color: C.eel }}>
-              How was your call with {peer.name}?
-            </div>
-            <div className="flex gap-2 mt-2.5">
-              {[
-                { id: 'up', icon: ThumbsUp, label: 'Good' },
-                { id: 'down', icon: ThumbsDown, label: 'Not great' }
-              ].map(({ id, icon: Icon, label }) => (
-                <button
-                  key={id}
-                  onClick={() => {
-                    playDuoSound('pop');
-                    setRating(id);
-                  }}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border-2 text-[13px] font-black"
-                  style={{
-                    borderColor: rating === id ? C.blueJay : C.swan,
-                    background: rating === id ? C.iguana : '#fff',
-                    color: rating === id ? C.macaw : C.wolf
-                  }}
-                >
-                  <Icon className="w-4 h-4" strokeWidth={2.75} /> {label}
-                </button>
-              ))}
-            </div>
-            <button
-              className="mt-2.5 w-full flex items-center justify-center gap-1.5 text-[12px] font-black uppercase tracking-wide"
-              style={{ color: C.cardinal }}
-              onClick={() => showToast(`${peer.name} reported and blocked`)}
-            >
-              <Flag className="w-3.5 h-3.5" strokeWidth={3} /> Report &amp; block
-            </button>
-          </div>
-        )}
 
         <button className="duo-btn duo-green absolute bottom-12 left-6 right-6 py-3.5 text-[15px]" onClick={closeRecap}>
           Continue
@@ -3962,7 +3409,7 @@ export default function App() {
 
       <h1 className="text-[30px] font-black leading-tight mt-4">Duo Talk</h1>
       <p className="text-[15px] font-bold mt-1.5 leading-snug" style={{ color: '#B9C7CE' }}>
-        Real speaking practice, without the fear of talking to strangers.
+        Speaking practice with real people, behind an avatar.
       </p>
 
       <div className="mt-5 p-4 rounded-2xl border-2" style={{ background: C.night, borderColor: C.nightBorder }}>
@@ -3981,9 +3428,9 @@ export default function App() {
         </div>
         <ol className="mt-2 space-y-2.5">
           {[
-            ['Tap Duo Talk', 'Pick Lily (AI), a real learner, or a room.'],
-            ['Your avatar speaks for you', 'No camera, ever.'],
-            ['Your voice, your call', 'Real or synthetic — switch anytime.']
+            ['Tap Duo Talk', 'Call Lily, talk with a learner, or join a room.'],
+            ['Avatar instead of a camera', 'Nobody sees your face.'],
+            ['Voice changer', 'On by default. Switch to your real voice before a call.']
           ].map(([t, s], i) => (
             <li key={t} className="flex gap-3">
               <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-black shrink-0" style={{ background: C.nightBorder }}>
@@ -4024,13 +3471,12 @@ export default function App() {
           {[
             { label: 'Call Lily', key: 'L', cls: 'duo-purple', on: startLily, disabled: phase !== 'idle' || inRoom },
             {
-              label: 'Real person',
+              label: 'Learner call',
               key: 'P',
               cls: 'duo-green',
               on: openLiveChat,
               disabled: phase !== 'idle' || inRoom || !!roomStep || !!sheet
             },
-            { label: 'Safety filter', key: 'G', cls: 'duo-red', on: triggerGuardianDemo, disabled: !(phase === 'call' && mode === 'peer') },
             { label: 'Join a room', key: 'R', cls: 'duo-super', on: openRooms, disabled: phase !== 'idle' || inRoom },
             {
               label: subscribed ? 'Reset paywall' : 'Paywall on',
@@ -4082,7 +3528,7 @@ export default function App() {
             boxShadow: '0 0 0 2px #2B3A41, 0 30px 80px rgba(0,0,0,.55)'
           }}
         >
-          <div className="connect-screen relative w-full h-full rounded-[46px] overflow-hidden flex flex-col" style={{ clipPath: 'inset(0 round 46px)', isolation: 'isolate', background: phase === 'matching' || phase === 'matched' ? C.night : phase === 'ringing' ? '#2B1A4D' : '#fff' }}>
+          <div className="connect-screen relative w-full h-full rounded-[46px] overflow-hidden flex flex-col" style={{ clipPath: 'inset(0 round 46px)', isolation: 'isolate', background: phase === 'ringing' ? '#2B1A4D' : '#fff' }}>
             {liveChat ? (
               <div className="duos-frame-wrap h-full w-full bg-white" style={{ paddingTop: 50 }}>
                 <div className="duos-statusbar">{StatusBar()}</div>
@@ -4117,7 +3563,6 @@ export default function App() {
               />
             )}
             {phase === 'ringing' && RingingScreen()}
-            {(phase === 'matching' || phase === 'matched') && MatchingScreen()}
             {phase === 'call' && CallScreen()}
             {phase === 'recap' && RecapScreen()}
 
