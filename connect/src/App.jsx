@@ -944,7 +944,7 @@ const ROOM_LINES = {
     ],
     greet: ['¡Hola! Bienvenido, únete a nosotros. (Hi! Welcome, join us.)', '¡Hey! ¿De dónde eres? (Hey! Where are you from?)'],
     me: [
-      { label: 'Introduce yourself', say: '¡Hola a todos! Soy Ansu, estudio en Los Ángeles. (Hi everyone! I\'m Ansu, I study in LA.)' },
+      { label: 'Introduce yourself', say: '¡Hola a todos! Soy Sarah, estudio en Los Ángeles. (Hi everyone! I\'m Sarah, I study in LA.)' },
       { label: 'Ask about weekends', say: '¿Qué soléis hacer los fines de semana? (What do you usually do on weekends?)' },
       { label: 'Ask to slow down', say: '¿Podéis hablar un poco más despacio, porfa? (Could you speak a bit slower, please?)' },
       { label: 'Help with English', say: 'En inglés diríamos "lingering at the table". (In English we\'d say "lingering at the table".)' }
@@ -963,7 +963,7 @@ const ROOM_LINES = {
     teach: ['「いただきます」って英語でなんて言うの？ (How do you say "itadakimasu" in English?)', '"No worries" ってどういう意味？ (What does "no worries" mean?)'],
     greet: ['あ、いらっしゃい！一緒に話そう！ (Oh, welcome! Let\'s talk!)', 'はじめまして！どこから来たの？ (Nice to meet you! Where are you from?)'],
     me: [
-      { label: 'Introduce yourself', say: 'みなさん、こんにちは！アンスです。 (Hi everyone! I\'m Ansu.)' },
+      { label: 'Introduce yourself', say: 'みなさん、こんにちは！サラです。 (Hi everyone! I\'m Sarah.)' },
       { label: 'Ask about weekends', say: '週末はいつも何してる？ (What do you usually do on weekends?)' },
       { label: 'Ask to slow down', say: 'もう少しゆっくり話してもらえる？ (Could you speak a little slower?)' },
       { label: 'Help with English', say: '英語だと "Let\'s eat!" って感じかな。 (In English it\'s like "Let\'s eat!")' }
@@ -982,7 +982,7 @@ const ROOM_LINES = {
     teach: ['"加油"用英文怎么说？ (How do you say "jiāyóu" in English?)', '"Hang out" 是什么意思？ (What does "hang out" mean?)'],
     greet: ['欢迎欢迎！快来一起聊天！ (Welcome! Come chat with us!)', '你好！你是哪里人？ (Hi! Where are you from?)'],
     me: [
-      { label: 'Introduce yourself', say: '大家好！我是Ansu，在洛杉矶上学。 (Hi everyone! I\'m Ansu, I study in LA.)' },
+      { label: 'Introduce yourself', say: '大家好！我是Sarah，在洛杉矶上学。 (Hi everyone! I\'m Sarah, I study in LA.)' },
       { label: 'Ask about weekends', say: '你们周末一般做什么？ (What do you usually do on weekends?)' },
       { label: 'Ask to slow down', say: '可以说慢一点吗？ (Could you speak a bit slower?)' },
       { label: 'Help with English', say: '英文可以说 "You got this!" (In English you can say "You got this!")' }
@@ -3307,7 +3307,7 @@ export default function App() {
         </div>
         <div>
           <div className="text-[22px] font-black" style={{ color: C.eel }}>
-            Ansu
+            Sarah
           </div>
           <div className="text-[14px] font-bold" style={{ color: C.wolf }}>
             Joined March 2024
