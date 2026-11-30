@@ -263,6 +263,16 @@ const splitSub = (text) => {
   return m ? { main: m[1], sub: m[2] } : { main: text, sub: null };
 };
 
+// The bracketed part is "romanization | English" (Chinese), or one of the two:
+// English on Lily's lines, romanization on the learner's.
+const subParts = (sub, me) => {
+  if (!sub) return { roman: null, english: null };
+  const [first, english] = sub.split(' | ');
+  if (english !== undefined) return { roman: first, english };
+  return me ? { roman: first, english: null } : { roman: null, english: first };
+};
+const joinSub = ({ roman, english }) => [roman, english].filter(Boolean).join(' | ') || null;
+
 // Lily speaks only the course language, in her own voice for that language.
 const LILY_VOICE = { pitch: 0.8, rate: 0.95, character: 'lily' };
 const LILY_SLOW_RATE = 0.72;
@@ -351,6 +361,9 @@ const PeerAvatar = ({ preset = 0, isSpeaking = false, crop = false, contain = fa
    CONVERSATION CONTENT
    Lily speaks only the course language. Each of her lines is
    "target text (English)"; the English is shown, never spoken.
+
+   Chinese lines carry pinyin too: "汉字 (pinyin | English)", shown with
+   the English under the pinyin.
 
    A call walks a small dialogue graph. Lily asks something (node.line), the
    learner picks or says a reply (node.options), and Lily reacts to that
@@ -597,86 +610,86 @@ const COURSES = [
     speechLang: 'zh-CN',
     voicePreview: '你好！很高兴认识你。',
     lily: {
-      repeat: { say: '可以再说一遍吗？慢一点儿。 (Kěyǐ zài shuō yí biàn ma? Màn yìdiǎnr.)', reply: '好，慢一点儿。 (Okay, a bit slower.)' },
+      repeat: { say: '可以再说一遍吗？慢一点儿。 (Kěyǐ zài shuō yí biàn ma? Màn yìdiǎnr. | Can you say it again? A bit slower.)', reply: '好，慢一点儿。 (Hǎo, màn yìdiǎnr. | Okay, a bit slower.)' },
       start: 'boba',
       nodes: {
         boba: {
-          line: '你好。我们在奶茶店，你要喝什么？ (Hi. We\'re at a boba shop. What are you getting?)',
+          line: '你好。我们在奶茶店，你要喝什么？ (Nǐ hǎo. Wǒmen zài nǎichá diàn, nǐ yào hē shénme? | Hi. We\'re at a boba shop. What are you getting?)',
           options: [
             {
               label: 'Order with all four tones',
-              say: '老板，我要一杯少冰半糖的珍珠奶茶！ (Lǎobǎn, wǒ yào yì bēi shǎo bīng bàn táng de zhēnzhū nǎichá!)',
-              reply: '少冰半糖，声调都对。你好像本地人。 (Less ice, half sugar. Every tone right. You sound like a local.)',
+              say: '老板，我要一杯少冰半糖的珍珠奶茶！ (Lǎobǎn, wǒ yào yì bēi shǎo bīng bàn táng de zhēnzhū nǎichá! | Boss, a pearl milk tea, less ice, half sugar!)',
+              reply: '少冰半糖，声调都对。你好像本地人。 (Shǎo bīng bàn táng, shēngdiào dōu duì. Nǐ hǎoxiàng běndì rén. | Less ice, half sugar. Every tone right. You sound like a local.)',
               tip: 'shǎo bīng bàn táng runs 3rd → 1st → 4th → 2nd tone.',
               next: 'taste'
             },
             {
               label: 'Ask what she recommends',
-              say: '你推荐什么？ (Nǐ tuījiàn shénme?)',
-              reply: '我只喝黑咖啡。不过这家的乌龙奶茶还行。 (I only drink black coffee. But their oolong milk tea is okay.)',
+              say: '你推荐什么？ (Nǐ tuījiàn shénme? | What do you recommend?)',
+              reply: '我只喝黑咖啡。不过这家的乌龙奶茶还行。 (Wǒ zhǐ hē hēi kāfēi. Búguò zhè jiā de wūlóng nǎichá hái xíng. | I only drink black coffee. But their oolong milk tea is okay.)',
               tip: '推荐 (tuījiàn) = recommend. Handy anywhere.',
               next: 'taste'
             },
             {
               label: 'Just order water',
-              say: '我要一杯水。 (Wǒ yào yì bēi shuǐ.)',
-              reply: '在奶茶店喝水？好吧，你很特别。 (Water at a boba shop? Okay, you\'re one of a kind.)',
+              say: '我要一杯水。 (Wǒ yào yì bēi shuǐ. | One water, please.)',
+              reply: '在奶茶店喝水？好吧，你很特别。 (Zài nǎichá diàn hē shuǐ? Hǎo ba, nǐ hěn tèbié. | Water at a boba shop? Okay, you\'re one of a kind.)',
               tip: '一 becomes 4th tone (yì) before 1st, 2nd and 3rd tones: yì bēi.',
               next: 'taste'
             }
           ]
         },
         taste: {
-          line: '怎么样？好喝吗？ (So? Is it good?)',
+          line: '怎么样？好喝吗？ (Zěnmeyàng? Hǎo hē ma? | So? Is it good?)',
           options: [
             {
               label: 'Call it iconic',
-              say: '真的绝绝子！ (Zhēn de juéjuézǐ!)',
-              reply: '绝绝子？你小红书刷太多了。 (Juéjuézǐ? You scroll Xiaohongshu way too much.)',
+              say: '真的绝绝子！ (Zhēn de juéjuézǐ! | Seriously iconic!)',
+              reply: '绝绝子？你小红书刷太多了。 (Juéjuézǐ? Nǐ Xiǎohóngshū shuā tài duō le. | Juéjuézǐ? You scroll Xiaohongshu way too much.)',
               tip: '绝绝子 (juéjuézǐ) = absolutely iconic. Internet slang.',
               next: 'weekend'
             },
             {
               label: 'Say it\'s too sweet',
-              say: '有点儿太甜了。 (Yǒudiǎnr tài tián le.)',
-              reply: '对吧？所以我只喝咖啡。 (Right? That\'s why I only drink coffee.)',
+              say: '有点儿太甜了。 (Yǒudiǎnr tài tián le. | It\'s a bit too sweet.)',
+              reply: '对吧？所以我只喝咖啡。 (Duì ba? Suǒyǐ wǒ zhǐ hē kāfēi. | Right? That\'s why I only drink coffee.)',
               tip: '有点儿 + adjective = a bit too…, a gentle complaint.',
               next: 'weekend'
             }
           ]
         },
         weekend: {
-          line: '对了，你周末有空吗？ (Oh right, are you free this weekend?)',
+          line: '对了，你周末有空吗？ (Duì le, nǐ zhōumò yǒu kòng ma? | Oh right, are you free this weekend?)',
           options: [
             {
               label: 'Suggest going shopping',
-              say: '有空！我们一起去逛街吧。 (Yǒu kòng! Wǒmen yìqǐ qù guàngjiē ba.)',
-              reply: '逛街？人太多了。不过可以，看在你声调的份上。 (Shopping? Too many people. But fine, for the sake of your tones.)',
+              say: '有空！我们一起去逛街吧。 (Yǒu kòng! Wǒmen yìqǐ qù guàngjiē ba. | I\'m free! Let\'s go shopping together.)',
+              reply: '逛街？人太多了。不过可以，看在你声调的份上。 (Guàngjiē? Rén tài duō le. Búguò kěyǐ, kàn zài nǐ shēngdiào de fèn shang. | Shopping? Too many people. But fine, for the sake of your tones.)',
               tip: '吧 (ba) at the end turns a statement into "let\'s…".',
               next: 'bye'
             },
             {
               label: 'Say you\'re busy',
-              say: '不好意思，我周末要上课。 (Bù hǎo yìsi, wǒ zhōumò yào shàngkè.)',
-              reply: '没事。我本来也想在家听音乐。 (No worries. I wanted to stay home with music anyway.)',
+              say: '不好意思，我周末要上课。 (Bù hǎoyìsi, wǒ zhōumò yào shàngkè. | Sorry, I have class this weekend.)',
+              reply: '没事。我本来也想在家听音乐。 (Méi shì. Wǒ běnlái yě xiǎng zài jiā tīng yīnyuè. | No worries. I wanted to stay home with music anyway.)',
               tip: '不好意思 = sorry, excuse me. Softer than 对不起.',
               next: 'bye'
             }
           ]
         },
         bye: {
-          line: '好啦，我得走了。你的中文比我想的好。 (Okay, I have to go. Your Chinese is better than I thought.)',
+          line: '好啦，我得走了。你的中文比我想的好。 (Hǎo la, wǒ děi zǒu le. Nǐ de Zhōngwén bǐ wǒ xiǎng de hǎo. | Okay, I have to go. Your Chinese is better than I thought.)',
           options: [
             {
               label: 'Be modest',
-              say: '哪里哪里，还差得远呢。 (Nǎlǐ nǎlǐ, hái chà de yuǎn ne.)',
-              reply: '哪里哪里，很地道。拜拜。 (“Nǎlǐ nǎlǐ”, very authentic. Bye.)',
+              say: '哪里哪里，还差得远呢。 (Nǎlǐ nǎlǐ, hái chà de yuǎn ne. | Oh, not at all. I still have a long way to go.)',
+              reply: '哪里哪里，很地道。拜拜。 (Nǎlǐ nǎlǐ, hěn dìdao. Bàibài. | “Nǎlǐ nǎlǐ”, very authentic. Bye.)',
               tip: '哪里哪里 = oh, not at all. The modest reply to a compliment.'
             },
             {
               label: 'Just say thanks',
-              say: '谢谢！拜拜，下次见！ (Xièxie! Bàibài, xiàcì jiàn!)',
-              reply: '嗯，下次见。 (Mm, see you next time.)',
+              say: '谢谢！拜拜，下次见！ (Xièxie! Bàibài, xiàcì jiàn! | Thanks! Bye, see you next time!)',
+              reply: '嗯，下次见。 (Èn, xiàcì jiàn. | Mm, see you next time.)',
               tip: '下次见 = see you next time.'
             }
           ]
@@ -2656,7 +2669,10 @@ export default function App() {
     // "Okay. Slower." + her last line, with both translations joined
     const ack = splitSub(script.repeat.reply);
     const last = splitSub(line);
-    const text = `${ack.main} ${last.main}${ack.sub && last.sub ? ` (${ack.sub} ${last.sub})` : ''}`;
+    const a = subParts(ack.sub, false);
+    const b = subParts(last.sub, false);
+    const sub = joinSub({ roman: a.roman && b.roman && `${a.roman} ${b.roman}`, english: a.english && b.english && `${a.english} ${b.english}` });
+    const text = `${ack.main} ${last.main}${sub ? ` (${sub})` : ''}`;
     await partnerSays(text, null, token, { slow: true });
     if (callToken.current === token) setBusy(false);
   };
@@ -3673,7 +3689,7 @@ export default function App() {
         </div>
 
         {/* Bottom panel */}
-        <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4 h-[452px] flex flex-col" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
+        <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4 h-[472px] flex flex-col" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
           {/* Self view: small, bottom-right corner, just above the panel */}
           <div
             className="absolute rounded-2xl overflow-hidden border-white shadow-lg"
@@ -3701,9 +3717,10 @@ export default function App() {
           >
             {transcript.map((line) => {
               const me = line.who === 'me';
-              const { main, sub: fullSub } = splitSub(line.text);
-              // Lily's English is optional; the learner's romanization always shows.
-              const sub = me || showTranslation ? fullSub : null;
+              const { main, sub } = splitSub(line.text);
+              // Romanization always shows; English follows the toggle, under it.
+              const { roman, english } = subParts(sub, me);
+              const subColor = me ? C.macaw : C.wolf;
               return (
                 <div key={line.id} className={`rise-in flex flex-col ${me ? 'items-end' : 'items-start'}`}>
                   <div
@@ -3720,9 +3737,14 @@ export default function App() {
                       </span>
                     )}
                     {main}
-                    {sub && (
-                      <div className="text-[12px] font-bold mt-0.5" style={{ color: me ? C.macaw : C.wolf }}>
-                        {sub}
+                    {roman && (
+                      <div className="text-[12px] font-bold mt-0.5" style={{ color: subColor }}>
+                        {roman}
+                      </div>
+                    )}
+                    {english && showTranslation && (
+                      <div className="text-[12px] font-bold mt-0.5" style={{ color: subColor, opacity: roman ? 0.8 : 1 }}>
+                        {english}
                       </div>
                     )}
                   </div>
@@ -3770,12 +3792,13 @@ export default function App() {
             <div key={nodeId || 'none'} className="space-y-1.5 min-h-[164px]">
               {options.map((o, i) => {
                 const { main, sub } = splitSub(o.say);
+                const { roman, english } = subParts(sub, true);
                 return (
                   <button
                     key={o.label}
                     disabled={!canReply}
                     onClick={() => userSays(o.say, o)}
-                    className="reply-option rise-in w-full text-left px-3 py-[7px] rounded-xl border-2"
+                    className={`reply-option rise-in w-full text-left px-3 ${english ? 'py-[5px]' : 'py-[7px]'} rounded-xl border-2`}
                     style={{
                       borderColor: C.swan,
                       boxShadow: `0 3px 0 ${C.swan}`,
@@ -3787,10 +3810,15 @@ export default function App() {
                     <div className="text-[14px] font-extrabold leading-snug truncate" style={{ color: C.eel }}>
                       {main}
                     </div>
+                    {/* Chinese: pinyin, then English under it. Otherwise one line: romaji · intent. */}
                     <div className="text-[11px] font-bold leading-snug truncate" style={{ color: C.wolf }}>
-                      {sub ? `${sub} · ` : ''}
-                      {o.label}
+                      {english ? roman : `${roman ? `${roman} · ` : ''}${o.label}`}
                     </div>
+                    {english && (
+                      <div className="text-[11px] font-bold leading-snug truncate" style={{ color: C.hare }}>
+                        {english}
+                      </div>
+                    )}
                   </button>
                 );
               })}
