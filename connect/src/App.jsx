@@ -2378,7 +2378,7 @@ export default function App() {
   const tryLiveChat = () => {
     if (!warmedUp) {
       playDuoSound('pop');
-      showToast('Call Lily first to unlock');
+      showToast('Finish a call with Lily first');
       return;
     }
     openLiveChat();
@@ -2639,8 +2639,19 @@ export default function App() {
         Duo Talk
       </h1>
 
-      {/* Lily first: an AI warm-up with no one else listening */}
-      <div className="duo-card duo-card-press p-4" onClick={startLily}>
+      {/* Lily first: an AI warm-up with no one else listening. Until that's done, a
+          "Start here" bubble (like the one on the Learn path) points at this card. */}
+      <div className="duo-card duo-card-press p-4 relative" onClick={startLily}>
+        {!warmedUp && (
+          <div className="absolute -top-4 right-4 pointer-events-none">
+            <div
+              className="floaty duo-tooltip whitespace-nowrap bg-white border-2 rounded-xl px-2.5 py-1 text-[13px] font-black uppercase tracking-wide"
+              style={{ borderColor: C.swan, color: C.beetle }}
+            >
+              Start here
+            </div>
+          </div>
+        )}
         <div className="flex items-center gap-3.5">
           <div className="w-[64px] h-[64px] rounded-2xl overflow-hidden shrink-0 border-2" style={{ borderColor: '#E6DEFF' }}>
             <LilyAvatarSVG isCardIcon />
@@ -2688,21 +2699,33 @@ export default function App() {
             </p>
           </div>
         </div>
-        <button
-          ref={liveButton}
-          className={`duo-btn ${warmedUp ? 'duo-green' : 'duo-disabled'} w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2`}
-          aria-disabled={!warmedUp}
-          onClick={(e) => {
-            e.stopPropagation();
-            tryLiveChat();
-          }}
-        >
-          {warmedUp ? 'Start' : (
-            <>
-              <Lock className="w-4 h-4" strokeWidth={3} aria-hidden="true" /> Locked
-            </>
-          )}
-        </button>
+        {warmedUp ? (
+          <button
+            ref={liveButton}
+            className="duo-btn duo-green w-full mt-4 py-3 text-[14px]"
+            onClick={(e) => {
+              e.stopPropagation();
+              openLiveChat();
+            }}
+          >
+            Start
+          </button>
+        ) : (
+          // Says why it's locked and how to unlock it, instead of a grey button that looks broken.
+          <button
+            ref={liveButton}
+            aria-disabled="true"
+            className="w-full mt-4 px-3 py-3 rounded-2xl border-2 border-dashed flex items-center justify-center gap-2 text-[15px] font-extrabold"
+            style={{ borderColor: C.swan, background: C.polar, color: C.wolf }}
+            onClick={(e) => {
+              e.stopPropagation();
+              tryLiveChat();
+            }}
+          >
+            <Lock className="w-4 h-4 shrink-0" strokeWidth={3} aria-hidden="true" />
+            Unlocks after a call with Lily
+          </button>
+        )}
       </div>
 
       {/* Open group rooms (Super) */}
