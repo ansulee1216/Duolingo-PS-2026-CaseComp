@@ -3051,7 +3051,7 @@ export default function App() {
               style={{ borderColor: C.swan, color: C.beetle }}
             >
               Start here
-            </div>
+            </div> */}
           </div>
         )}
         <div className="flex items-center gap-3.5">
