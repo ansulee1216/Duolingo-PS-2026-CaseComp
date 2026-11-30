@@ -24,11 +24,19 @@ npm.cmd run dev
 
 ## Neural voices (optional)
 
-Spoken lines use Deepgram's Flux TTS neural voices when the server has a Deepgram API key. Without one, they fall back to the browser's built-in speech, as before. Put the key in a `.env` file in the repository root (it is git-ignored), or set it in PowerShell before starting:
+Spoken lines use Deepgram's Flux TTS neural voices when the server has a Deepgram API key. Without one, they fall back to the browser's built-in speech, as before. This key is the only environment variable you need locally. Copy `.env.example` to `.env` in the repository root (it is git-ignored) and fill in `DEEPGRAM_API_KEY`. Ask Angelina for the key. The server loads `.env` on startup.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+You can also set it in PowerShell before starting instead:
 
 ```powershell
 $env:DEEPGRAM_API_KEY='...'
 ```
+
+The other variables in `.env.example` are optional and commented out. They cover the port and host, round length, the hosted demo password and TURN.
 
 The key stays on the server: browsers request `/tts`, which picks the voice and caches repeated lines in memory. Lily speaks as Sienna and the Duos demo partner as Cole. Both are English-only, so in Spanish, Japanese and Mandarin they use a native voice of the same gender instead. Other speakers get a voice by pitch (Bright, Warm, Deep, room participants). The voice table is `ttsVoices` in `server.js`. Mandarin voices are in Deepgram's Early Access. [Deepgram Flux TTS voices](https://developers.deepgram.com/docs/flux-tts/voices)
 
@@ -73,9 +81,9 @@ $env:TURN_CREDENTIAL='YOUR_TURN_PASSWORD'
 npm.cmd start
 ```
 
-Replace all placeholders with your provider's exact values. The TURN service needs its configured listener and relay ports reachable from the internet. TURN credentials are sent to paired browsers for WebRTC use. Use demo-scoped, time-limited credentials and rotate them after sharing the demo. This app reads environment variables directly. It does not load a .env file.
+Replace all placeholders with your provider's exact values. The TURN service needs its configured listener and relay ports reachable from the internet. TURN credentials are sent to paired browsers for WebRTC use. Use demo-scoped, time-limited credentials and rotate them after sharing the demo. You can put these values in `.env` instead (see `.env.example`). Variables already set in the shell take precedence over `.env`.
 
-Public hosting is also possible with one persistent Node web-service instance. On Render, connect the repository, use `npm --prefix connect ci && npm run build` as the build command, `node server.js` as the start command, and set `HOST=0.0.0.0`. Render supplies PORT and an HTTPS URL. Add TURN environment variables there as needed. Keep the instance awake for your demo. Pairing state lives in that single server's memory, so use one instance. [Render web-service setup](https://render.com/docs/web-services)
+Public hosting is also possible with one persistent Node web-service instance. On Render, connect the repository, use `npm --prefix connect ci && npm run build` as the build command, `node server.js` as the start command, and set `HOST=0.0.0.0` and `DUOS_DEMO_PASSWORD` (the server refuses to start on Render without it). Render supplies PORT and an HTTPS URL. Add `DEEPGRAM_API_KEY` and TURN environment variables there as needed. Keep the instance awake for your demo. Pairing state lives in that single server's memory, so use one instance. [Render web-service setup](https://render.com/docs/web-services)
 
 Hosting and TURN accounts have to be supplied separately. This project includes no deployed public URL or TURN credentials.
 
