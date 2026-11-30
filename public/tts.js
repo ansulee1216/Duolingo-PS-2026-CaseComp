@@ -65,7 +65,9 @@ function segments(text, { lang, base }) {
     if (prev?.lang === part.lang) prev.text += ' ' + part.text;
     else out.push({ ...part });
   }
-  return out.map((part) => ({ ...part, text: unquote(part.text) }));
+  // Deepgram's Mandarin voices often give a lone character its Japanese reading
+  // (半 as "han"), so Chinese bits inside a mixed line use the browser's voice.
+  return out.map((part) => ({ ...part, text: unquote(part.text), local: /^zh/i.test(part.lang) && part.lang !== base }));
 }
 
 const ttsUrl = ({ text, lang }, { pitch = 1, character }) => {
@@ -94,6 +96,7 @@ export function prefetchSpeech(text, opts = {}) {
   cloudEnabled().then((enabled) => {
     if (!enabled) return;
     for (const part of segments(text, opts)) {
+      if (part.local) continue;
       const url = ttsUrl(part, opts);
       if (prefetched.has(url)) continue;
       prefetched.add(url);
@@ -144,7 +147,7 @@ export function speak(text, opts = {}) {
       if (handle.stopped || !synth) return next();
       const utter = new SpeechSynthesisUtterance(part.text);
       utter.lang = part.lang;
-      utter.pitch = pitch;
+      utter.pitch = part.local ? 1 : pitch; // the browser's own voice sounds best unshifted
       utter.rate = rate;
       const code = (part.lang || '').toLowerCase();
       const voices = synth.getVoices();
@@ -158,12 +161,12 @@ export function speak(text, opts = {}) {
 
     cloudEnabled().then((enabled) => {
       // Fetch every later part now, so each is ready when the one before it ends.
-      if (enabled) parts.slice(1).forEach((part) => prefetchSpeech(part.text, { ...opts, lang: part.lang, base: undefined }));
+      if (enabled) parts.slice(1).filter((part) => !part.local).forEach((part) => prefetchSpeech(part.text, { ...opts, lang: part.lang, base: undefined }));
       const play = (i) => {
         if (handle.stopped || i >= parts.length) return settle();
         const part = parts[i];
         const next = () => play(i + 1);
-        if (!enabled || !player) return browser(part, next);
+        if (!enabled || !player || part.local) return browser(part, next);
         let fellBack = false;
         const fallback = () => {
           if (fellBack || settled || player.dataset.owner !== id) return;
