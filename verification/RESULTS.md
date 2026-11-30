@@ -1,28 +1,30 @@
 # Verification results
 
-Verified on November 10, 2026 with installed desktop Chrome, two isolated browser contexts, and simulated microphone audio. A looping 440 Hz WAV supplied a consistent test signal. The test server used a 12-second round for repeatable expiry checks. The normal application defaults to 180 seconds.
+Verified the integrated Duolingo Connect app on November 28, 2026 with desktop Chrome at phone and desktop sizes, two isolated browser contexts, and simulated microphone audio. A looping 440 Hz WAV supplied a consistent test signal. The test server used a 12-second round for repeatable expiry checks. The normal application defaults to 180 seconds.
 
-The package-registry download failed in this environment. Verification used the bundled Playwright installation through the PLAYWRIGHT_PATH environment variable. The app itself requires no downloaded packages.
+The suite opened Character Chat through **Duos** on the Connect home screen. The production frontend build completed successfully.
 
 ## Passed
 
+- Call Lily opens, and Connect Rooms can be entered through the Super demo.
+- The live flow fills the 390 × 844 phone viewport and uses Ansu’s phone frame in the 1280 × 960 desktop viewport.
 - Microphone permission denied, microphone missing, and microphone busy messages, using injected browser errors.
 - First player waits, cancellation works, and the captured microphone track ends.
 - Two players match automatically with complementary private role cards.
 - Both peers receive WebRTC audio with positive inbound audio energy. Each outgoing track is a different track from the raw captured microphone.
 - The actual AudioWorklet shifts a synthetic 440 Hz input near the expected Lily and Zari frequencies, within a 25 Hz tolerance.
-- Remote audio playback produces a working speaking indicator. Both animated indicators are visible in the mobile call screenshot.
+- Remote audio playback produces a working speaking indicator.
 - Shared countdown, optional private hints, repeat request delivery, and mute/unmute outgoing track state.
+- The phone call controls stay in place while scrolling through hints.
 - Timer expiry leads to XP recap on both screens and stops microphone tracks.
 - Saved phrase persists in browser local storage after reload.
 - Rematching from recap, early leave, and partner ended-call notification.
+- Return to Connect from the recap with the live match button available again.
 - Voice processor error handling closes the call and stops the microphone. The test directly invoked the installed processor-error handler.
 - Missing processor heartbeats trigger the watchdog and release the microphone.
 - Taking one browser offline ends its call and releases its microphone. The partner also reaches an ended-call screen.
 - JavaScript syntax checks and Git whitespace checks.
-- Visual inspection at 390 × 844 mobile viewport, including character selection, live call, hints, speaking indicators, and large call controls.
-
-The speaking-indicator test caught a remote playback problem in the initial implementation. Playback now uses an audio element, with an extra user-tap control available for browser autoplay restrictions. The corrected flow passed.
+- Visual inspection of character selection and the live call, including hints, speaking indicators, and the bottom call controls.
 
 ## Still needs physical-device verification
 

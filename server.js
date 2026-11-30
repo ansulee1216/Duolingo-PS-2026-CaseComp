@@ -1,8 +1,15 @@
 import http from 'node:http';
-import { randomUUID, randomInt } from 'node:crypto';
+import { randomUUID, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 const clients = new Map();
+const demoPassword = process.env.DUOS_DEMO_PASSWORD;
+if (process.env.RENDER === 'true' && !demoPassword) {
+  throw new Error('Set DUOS_DEMO_PASSWORD before starting the hosted demo.');
+}
+const demoAuthorization = demoPassword
+  ? Buffer.from('Basic ' + Buffer.from('duos:' + demoPassword).toString('base64'))
+  : null;
 const duration = Number(process.env.ROUND_SECONDS ?? 180) * 1000;
 const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
 if (process.env.TURN_URL && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) {
@@ -14,13 +21,15 @@ if (process.env.TURN_URL && process.env.TURN_USERNAME && process.env.TURN_CREDEN
 }
 
 const files = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/character-chat': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css'],
+  '/connect-chat.css': ['connect-chat.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/voice.js': ['voice.js', 'text/javascript'],
   '/lily.png': ['lily.png', 'image/png'],
   '/zari.png': ['zari.png', 'image/png'],
 };
+const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);
 const send = (client, type, data = {}) => {
   if (client.events.length >= 256) return finish(client, 'dropped');
   client.events.push({ type, ...data });
@@ -81,8 +90,25 @@ http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'microphone=(self), camera=()');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (demoAuthorization) {
+    const authorization = Buffer.from(req.headers.authorization ?? '');
+    if (authorization.length !== demoAuthorization.length || !timingSafeEqual(authorization, demoAuthorization)) {
+      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Duos demo"', 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Duos demo sign-in required.');
+    }
+  }
   const path = new URL(req.url, 'http://localhost').pathname;
   try {
+    if (req.method === 'GET' && path === '/') {
+      const contents = await readFile(new URL('./connect/dist/index.html', import.meta.url));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(contents);
+    }
+    if (req.method === 'GET' && fonts.has(path)) {
+      const contents = await readFile(new URL('./connect/node_modules/@fontsource/nunito/files' + path, import.meta.url));
+      res.writeHead(200, { 'Content-Type': 'font/woff2' });
+      return res.end(contents);
+    }
     if (req.method === 'GET' && Object.hasOwn(files, path)) {
       const [name, type] = files[path];
       const contents = await readFile(new URL('./public/' + name, import.meta.url));
@@ -124,6 +150,6 @@ http.createServer(async (req, res) => {
     json(res, {}, error.code === 'ENOENT' ? 404 : 400);
   }
 }).listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1', () => {
-  console.log('Character Chat is ready on port ' + (process.env.PORT ?? 3000));
+  console.log('Duolingo Connect is ready on port ' + (process.env.PORT ?? 3000));
 });
 

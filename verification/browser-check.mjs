@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || '../connect/node_modules/playwright');
+const screenshotDir = process.env.CONNECT_SCREENSHOT_DIR;
 const tonePath = join(tmpdir(), 'character-chat-' + randomUUID() + '.wav');
 const samples = 48000 * 2;
 const wave = Buffer.alloc(44 + samples * 2);
@@ -32,7 +33,11 @@ const server = spawn(process.execPath, ['server.js'], {
   env: { ...process.env, PORT: '3001', ROUND_SECONDS: '12' },
   stdio: 'pipe',
 });
-await new Promise(resolve => server.stdout.once('data', resolve));
+await new Promise((resolve, reject) => {
+  server.stdout.once('data', resolve);
+  server.once('error', reject);
+  server.once('exit', code => reject(Error('Test server exited with code ' + code)));
+});
 let browser;
 const results = [];
 async function pass(label, action) {
@@ -45,31 +50,51 @@ try {
     channel: 'chrome', headless: true,
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + tonePath, '--autoplay-policy=no-user-gesture-required'],
   });
-  const contexts = await Promise.all([0, 1].map(() => browser.newContext({
-    viewport: { width: 390, height: 844 }, permissions: ['microphone'],
+  const contexts = await Promise.all([{ width: 390, height: 844 }, { width: 1280, height: 960 }].map(viewport => browser.newContext({
+    viewport, permissions: ['microphone'],
   })));
-  const [a, b] = await Promise.all(contexts.map(context => context.newPage()));
+  const [pageA, pageB] = await Promise.all(contexts.map(context => context.newPage()));
+  const connectButton = 'Duos';
+  async function openChat(page) {
+    await page.getByRole('button', { name: connectButton }).click();
+    const frame = await (await page.locator('iframe[title="Live Character Chat"]').elementHandle()).contentFrame();
+    await frame.locator('#find').waitFor();
+    return frame;
+  }
+  let a, b;
+  await pass('Call Lily and Connect Rooms remain accessible from Connect', async () => {
+    await pageA.goto('http://localhost:3001');
+    await pageA.getByRole('button', { name: 'Call Lily', exact: true }).click();
+    await pageA.getByRole('button', { name: 'End call', exact: true }).waitFor();
+    await pageA.getByRole('button', { name: 'End call', exact: true }).click();
+    await pageA.getByRole('button', { name: connectButton }).waitFor();
+    await pageA.getByRole('button', { name: 'Unlock with Super' }).click();
+    await pageA.getByRole('button', { name: 'Try 1 week for free' }).click();
+    await pageA.getByRole('button', { name: 'Enter the living room' }).click();
+    await pageA.getByRole('button', { name: 'Leave room', exact: true }).waitFor();
+  });
   const errorsPage = await contexts[0].newPage();
   await pass('Permission denied, missing microphone and busy microphone messages', async () => {
     for (const name of ['NotAllowedError', 'NotFoundError', 'NotReadableError']) {
       await errorsPage.goto('http://localhost:3001');
-      await errorsPage.evaluate(name => {
+      const frame = await openChat(errorsPage);
+      await frame.evaluate(name => {
         navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test microphone error', name); };
       }, name);
-      await errorsPage.click('#find');
-      await errorsPage.locator('#error').waitFor({ state: 'visible' });
-      const message = await errorsPage.locator('#error').textContent();
+      await frame.click('#find');
+      await frame.locator('#error').waitFor({ state: 'visible' });
+      const message = await frame.locator('#error').textContent();
       const expected = {
         NotAllowedError: /permission was denied/,
         NotFoundError: /No microphone found/,
         NotReadableError: /busy or unavailable/,
       }[name];
       assert.match(message, expected);
-      assert.equal(await errorsPage.locator('#find').isEnabled(), true);
+      assert.equal(await frame.locator('#find').isEnabled(), true);
     }
     await errorsPage.close();
   });
-  for (const page of [a, b]) {
+  for (const page of [pageA, pageB]) {
     page.on('pageerror', cause => console.error('PAGE ERROR', cause.message));
     await page.addInitScript(() => {
       const Peer = window.RTCPeerConnection;
@@ -92,7 +117,15 @@ try {
     });
     await page.goto('http://localhost:3001');
   }
-  await a.screenshot({ path: 'verification/lobby.png', fullPage: true });
+  [a, b] = await Promise.all([pageA, pageB].map(openChat));
+  if (screenshotDir) await pageA.screenshot({ path: join(screenshotDir, 'connect-mobile-lobby.png') });
+  await pass('Live chat fills a phone viewport and uses the desktop phone frame', async () => {
+    const [mobile, desktop] = await Promise.all([pageA, pageB].map(page => page.locator('iframe').boundingBox()));
+    assert.equal(mobile.width, 390);
+    assert.equal(mobile.height, 844);
+    assert.ok(desktop.width < 390 && desktop.x > 0);
+    assert.equal(await a.evaluate(() => getComputedStyle(document.documentElement).fontFamily.startsWith('Nunito')), true);
+  });
   await pass('Waiting and cancellation release microphone', async () => {
     await a.click('#find');
     await a.getByText('Waiting for a partner…', { exact: true }).waitFor();
@@ -151,15 +184,21 @@ try {
     await a.click('#help');
     assert.equal(await a.locator('#hints').isVisible(), true);
     assert.equal(await b.locator('#hints').isVisible(), false);
+    const muteBeforeScroll = await a.locator('#mute').boundingBox();
+    await a.locator('#hints div').last().scrollIntoViewIfNeeded();
+    assert.deepEqual(await a.locator('#mute').boundingBox(), muteBeforeScroll);
     await a.click('#repeat');
     await b.getByText('↺ Your partner asks — could you say that again?', { exact: true }).waitFor();
     await a.click('#mute');
     assert.equal(await a.evaluate(() => peers.at(-1).getSenders()[0].track.enabled), false);
     await a.click('#mute');
     assert.equal(await a.evaluate(() => peers.at(-1).getSenders()[0].track.enabled), true);
-    await a.bringToFront();
+    await pageA.bringToFront();
     await a.waitForFunction(() => document.getElementById('partner').classList.contains('speaking'));
-    await a.screenshot({ path: 'verification/call.png', fullPage: true });
+    if (screenshotDir) {
+      await pageA.screenshot({ path: join(screenshotDir, 'connect-mobile-call.png') });
+      await pageB.screenshot({ path: join(screenshotDir, 'connect-desktop-call.png') });
+    }
   });
   await pass('Timer expiry, XP recap, microphone release and phrase persistence', async () => {
     for (const page of [a, b]) {
@@ -168,7 +207,8 @@ try {
       assert.equal(await page.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
     }
     await a.click('#save');
-    await a.reload();
+    await pageA.reload();
+    a = await openChat(pageA);
     assert.equal(await a.evaluate(() => localStorage.getItem('character-chat-phrase')), 'saved');
   });
   await pass('Rematch, early leave and partner notification', async () => {
@@ -177,6 +217,7 @@ try {
     for (const page of [a, b]) await page.getByText('Connected · both voices filtered', { exact: true }).waitFor();
     await a.click('#leave');
     await b.locator('#recap').waitFor({ state: 'visible' });
+    assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
     assert.equal(await b.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
   });
   await pass('Voice processor failure closes call and releases mic', async () => {
@@ -208,6 +249,11 @@ try {
     await a.evaluate(() => { worklets.at(-1).port.onmessage = null; });
     await a.getByText('Voice filter stopped. The microphone is muted and the call has ended.', { exact: true }).waitFor();
     assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
+  });
+  await pass('Recap returns to Connect and preserves the entry point', async () => {
+    await a.getByRole('button', { name: 'Back to Connect' }).click();
+    await pageA.getByRole('button', { name: connectButton }).waitFor();
+    assert.equal(await pageA.locator('iframe').count(), 0);
   });
   console.log(JSON.stringify({ passed: results }, null, 2));
 } finally {

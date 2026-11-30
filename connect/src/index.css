@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@media (max-width: 600px) {
+  .duos-active.duo-font {
+    padding: 0;
+  }
+
+  .duos-active .connect-phone, .duos-active .connect-frame {
+    width: 100% !important;
+    height: 100dvh !important;
+  }
+
+  .duos-active .connect-frame {
+    transform: none !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-radius: 0;
+    box-shadow: none !important;
+  }
+
+  .duos-active .connect-screen {
+    border-radius: 0;
+    clip-path: none !important;
+  }
+}

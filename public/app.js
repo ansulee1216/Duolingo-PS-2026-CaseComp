@@ -6,6 +6,11 @@ try { saved = localStorage.getItem('character-chat-phrase') === 'saved'; } catch
 
 function show(screen) {
   for (const id of ['lobby', 'call', 'recap']) $(id).hidden = id !== screen;
+  if (embedded) {
+    document.querySelector('main').scrollTop = 0;
+    $('connect-back').hidden = screen === 'call';
+    document.getElementById(screen).querySelector('h1, h2').focus();
+  }
 }
 function error(message = '') {
   $('error').textContent = message;
@@ -327,10 +332,22 @@ $('save').onclick = () => {
   catch { error('Saving is blocked by this browser. You can still copy the phrase.'); }
 };
 saveLabel();
-window.addEventListener('pagehide', () => {
+function leavePage() {
   const s = session;
   if (s && active(s)) {
     release(s);
     if (s.id) navigator.sendBeacon('/leave', new Blob([JSON.stringify({ id: s.id })], { type: 'application/json' }));
   }
-});
+}
+window.addEventListener('pagehide', leavePage);
+
+const embedded = window.parent !== window && new URLSearchParams(location.search).has('connect');
+if (embedded) {
+  document.documentElement.classList.add('connect-chat');
+  for (const heading of document.querySelectorAll('main h1, main h2')) heading.tabIndex = -1;
+  $('connect-back').hidden = false;
+  $('connect-back').addEventListener('click', () => {
+    leavePage();
+    window.parent.postMessage('character-chat:back', location.origin);
+  });
+}

@@ -1,21 +1,22 @@
-# Character Chat
+# Duolingo Connect with Character Chat
 
-A mobile-first Duolingo case competition prototype for two people practicing conversational Mandarin. Choose Lily or Zari, find a partner, and make weekend plans in a three-minute voice call.
+Ansu Lee’s Duolingo Connect prototype includes the Call Lily and Connect Rooms demos. **Duos** opens live Character Chat inside the same phone interface. Choose Lily or Zari and make weekend plans in Mandarin with another person in a three-minute voice call.
+
+Call Lily uses scripted dialogue, and Connect Rooms uses simulated participants. The live learner option uses the microphone and sends pitch-filtered audio between paired browsers. [Ansu’s original prototype](https://github.com/ansulee1216/Duolingo-PS-2026-CaseComp/tree/ansus-mvp/Ansu%27s%20MVP)
 
 ## Start on your computer
 
-Install Node.js 22 or newer from [nodejs.org](https://nodejs.org/). Open PowerShell and paste these commands.
+Install Node.js 22 or newer and open PowerShell in the repository root. Install the frontend dependencies once with `npm.cmd --prefix connect ci`. [Node.js](https://nodejs.org/)
 
 ```powershell
-Set-Location 'C:\Users\eargu\Documents\ChatGPT\Duolingo Case Comp (PS'
 npm.cmd start
 ```
 
-The app has zero runtime packages. Open [http://localhost:3000](http://localhost:3000) in Chrome or Edge. Keep the PowerShell window open.
+This builds Ansu’s React frontend and starts the Node server. Open Duolingo Connect in Chrome or Edge and select **Duos**. Keep PowerShell open. [http://localhost:3000](http://localhost:3000)
 
 To stop, press Ctrl+C in that window. To restart, run the same two commands again. Restarting clears all waiting players and active sessions. Everyone should reload and find a partner again.
 
-For automatic restarts while editing, use the following command.
+For automatic server restarts while editing, use the following command. Run `npm.cmd run build` after editing the Connect frontend.
 
 ```powershell
 npm.cmd run dev
@@ -35,7 +36,7 @@ Close and reopen that window after installation. Keep the app running in the fir
 cloudflared tunnel --url http://127.0.0.1:3000
 ```
 
-Copy the HTTPS address ending in `trycloudflare.com` from the output. Both people open that exact address in their device's browser. The same address always opens the app's lobby. Choose a character, tap Find a partner, and allow microphone access. The first person waits until the other joins.
+Copy the HTTPS address ending in `trycloudflare.com` from the output. Both people open that exact address in their device's browser. On the Connect home screen, tap **Duos**, choose a character, tap **Find a partner**, and allow microphone access. The first person waits until the other joins. From the recap, tap **Connect** to return home.
 
 Keep both terminal windows open and the laptop awake. The tunnel address changes when you restart the tunnel. Restarting just the app lets you continue using the same tunnel address. A Cloudflare configuration file at `%USERPROFILE%\.cloudflared\config.yaml` can interfere with quick tunnels. Follow Cloudflare's setup guidance if the command reports that issue.
 
@@ -58,7 +59,7 @@ npm.cmd start
 
 Replace all placeholders with your provider's exact values. The TURN service needs its configured listener and relay ports reachable from the internet. TURN credentials are sent to paired browsers for WebRTC use. Use demo-scoped, time-limited credentials and rotate them after sharing the demo. This app reads environment variables directly. It does not load a .env file.
 
-Public hosting is also possible with one persistent Node web-service instance. On Render, connect the repository, use `npm install` as the build command, `npm start` as the start command, and set `HOST=0.0.0.0`. Render supplies PORT and an HTTPS URL. Add TURN environment variables there as needed. Keep the instance awake for your demo. Pairing state lives in that single server's memory, so use one instance. [Render web-service setup](https://render.com/docs/web-services)
+Public hosting is also possible with one persistent Node web-service instance. On Render, connect the repository, use `npm --prefix connect ci && npm run build` as the build command, `node server.js` as the start command, and set `HOST=0.0.0.0`. Render supplies PORT and an HTTPS URL. Add TURN environment variables there as needed. Keep the instance awake for your demo. Pairing state lives in that single server's memory, so use one instance. [Render web-service setup](https://render.com/docs/web-services)
 
 Hosting and TURN accounts have to be supplied separately. This project includes no deployed public URL or TURN credentials.
 
@@ -80,14 +81,14 @@ The server stores session state and signaling in memory and expires abandoned cl
 ## Two-device rehearsal
 
 1. Open the same HTTPS address on two devices. Wear headphones and turn media volume up.
-2. Select Lily on one and Zari on the other. Let the first person wait, cancel once, then search again. Let the second join.
+2. On both devices, tap **Duos**. Select Lily on one and Zari on the other. Let the first person wait, cancel once, then search again. Let the second join.
 3. Confirm each person sees a different private role and the countdown starts together after both audio connections are ready. If the browser shows Hear your partner, tap it to enable playback.
 4. Speak in both directions. Check that each voice sounds noticeably changed and the correct speaking indicator moves.
 5. Your fluent Mandarin teammate should listen for all four tones and the neutral tone. Try 妈、麻、马、骂, then 七点半可以吗？ and 我八点以前得回家. Repeat at natural conversational speed. Ask the listener to repeat what they heard without looking at the hint.
 6. Discuss the actual scenario, including a nearby meeting place and travel time before 8 p.m. Listen for clipped consonants, metallic doubling, missing syllables, delay, and difficulty distinguishing rising and dipping tones. Swap characters and repeat.
 7. Toggle mute and confirm the partner hears silence. Unmute and speak again. Open Help me say it and confirm it only opens locally. Send Say it again and check the other screen.
 8. Let the full three minutes finish. Confirm both screens show a recap, microphones turn off, and the phrase saves after a reload.
-9. Find another partner. Leave on one device and confirm the other gets an ended-call screen. Try closing a tab and briefly disabling Wi-Fi. Confirm the other device eventually ends and releases its microphone.
+9. Find another partner. Leave on one device and confirm the other gets an ended-call screen. Tap **Connect** on each recap to return home. Try closing a tab and briefly disabling Wi-Fi during another call. Confirm the other device eventually ends and releases its microphone.
 10. Repeat with the networks and phones you will use during the presentation. Configure TURN if the call cannot establish across those networks.
 
 If the effect obscures tones, lower the shift strength in `public/app.js` by moving the two ratios closer to 1 and rehearse again. Every changed setting requires a new intelligibility check. The privacy effect is a creative disguise and should also be checked by listening.
@@ -96,14 +97,15 @@ If the effect obscures tones, lower the shift strength in `public/app.js` by mov
 
 See [verification results](verification/RESULTS.md) for the observed checks and remaining physical-device checks.
 
-The browser check uses simulated microphones in two independent Chrome browser contexts, plus a temporary server on port 3001 with a 12-second test round. Your normal app remains three minutes. For a repeatable run, install the test-only package and use the following commands.
+The browser check starts at the Connect home screen and uses simulated microphones in two independent Chrome browser contexts, plus a temporary server on port 3001 with a 12-second test round. Normal calls run for three minutes. Install the test-only package, build the Connect frontend, and run the check.
 
 ```powershell
-npm.cmd install --no-save playwright
+npm.cmd --prefix connect install --no-save playwright
+npm.cmd run build
 node verification/browser-check.mjs
 ```
 
-Chrome must be installed. The check saves mobile screenshots under `verification/`. It starts and stops its own test server. No test package is needed to start the actual app.
+Chrome must be installed. The check starts and stops its own test server. Playwright is only needed for verification.
 
 ## Artwork
 
