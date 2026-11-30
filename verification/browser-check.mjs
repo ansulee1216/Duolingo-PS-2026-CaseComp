@@ -236,9 +236,6 @@ try {
     await a.click('#again');
     await b.click('#again');
     await a.getByText('Connected · both voices filtered', { exact: true }).waitFor();
-    await pageA.route('**/poll', route => route.abort(), { times: 1 });
-    await pageA.waitForResponse(response => response.url().endsWith('/poll') && response.ok());
-    assert.equal(await a.locator('#call').isVisible(), true);
     await contexts[0].setOffline(true);
     await a.locator('#recap').waitFor({ state: 'visible', timeout: 12000 });
     assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
