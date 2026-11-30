@@ -3046,7 +3046,7 @@ export default function App() {
       <div className="duo-card duo-card-press p-4 relative" onClick={startLily}>
         {!warmedUp && (
           <div className="absolute -top-4 right-4 pointer-events-none">
-            <div
+            {/* <div
               className="floaty duo-tooltip whitespace-nowrap bg-white border-2 rounded-xl px-2.5 py-1 text-[13px] font-black uppercase tracking-wide"
               style={{ borderColor: C.swan, color: C.beetle }}
             >
@@ -3949,13 +3949,16 @@ export default function App() {
   /* ========================================================================
      RENDER: PRESENTER PANEL + PHONE
      ======================================================================== */
+  // On wide screens the panel is pinned to the left and always shown, and the phone stays centered.
   const PresenterPanel = () => (
-    <aside className="w-full max-w-[390px] lg:w-[380px] shrink-0 text-white rounded-3xl p-6 border-2" style={{ background: C.nightCard, borderColor: C.nightBorder }}>
+    <aside
+      className={`w-full max-w-[390px] lg:w-[380px] shrink-0 text-white rounded-3xl p-6 border-2 xl:fixed xl:left-6 xl:top-1/2 xl:-translate-y-1/2 xl:max-h-[calc(100vh-48px)] xl:overflow-y-auto no-scrollbar ${panelOpen && !liveChat ? '' : 'hidden xl:block'}`}
+      style={{ background: C.nightCard, borderColor: C.nightBorder }}>
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full" style={{ background: C.feather }}>
           Group 2 · Prototype
         </span>
-        <button onClick={() => setPanelOpen(false)} className="text-[12px] font-black uppercase tracking-wide flex items-center gap-1" style={{ color: '#8FA3AD' }}>
+        <button onClick={() => setPanelOpen(false)} className="xl:hidden text-[12px] font-black uppercase tracking-wide flex items-center gap-1" style={{ color: '#8FA3AD' }}>
           Hide <span className="px-1.5 rounded border" style={{ borderColor: C.nightBorder }}>H</span>
         </button>
       </div>
@@ -4075,7 +4078,7 @@ export default function App() {
     <div className={`duo-font min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-8 p-5 overflow-x-hidden ${liveChat ? 'duos-active' : ''}`} style={{ background: C.night }}>
       <style>{STYLES}</style>
 
-      {panelOpen && !liveChat && PresenterPanel()}
+      {PresenterPanel()}
 
       {/* Phone */}
       <div style={{ width: PHONE_W * scale, height: PHONE_H * scale }} className="connect-phone shrink-0 relative">
@@ -4144,7 +4147,7 @@ export default function App() {
       {!panelOpen && !liveChat && (
         <button
           onClick={() => setPanelOpen(true)}
-          className="fixed bottom-4 left-4 text-[12px] font-black uppercase tracking-wide px-3 py-2 rounded-xl border-2"
+          className="xl:hidden fixed bottom-4 left-4 text-[12px] font-black uppercase tracking-wide px-3 py-2 rounded-xl border-2"
           style={{ color: '#8FA3AD', borderColor: C.nightBorder, background: C.nightCard }}
         >
           Presenter panel (H)
