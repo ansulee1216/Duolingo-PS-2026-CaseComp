@@ -53,10 +53,25 @@ try {
   const contexts = await Promise.all([{ width: 390, height: 844 }, { width: 1280, height: 960 }].map(viewport => browser.newContext({
     viewport, permissions: ['microphone'],
   })));
+  // The learner call unlocks after a call with Lily. Check the lock on a fresh browser,
+  // then start both test browsers unlocked.
+  {
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await fresh.newPage();
+    await page.goto('http://localhost:3001');
+    await page.getByRole('button', { name: 'Unlocks after a call with Lily', exact: true }).waitFor();
+    await page.getByText('Talk with a learner', { exact: true }).click();
+    await page.getByText('Finish a call with Lily first', { exact: true }).waitFor();
+    assert.equal(await page.locator('iframe').count(), 0);
+    await fresh.close();
+  }
+  await Promise.all(contexts.map(context => context.addInitScript(() => localStorage.setItem('duo-talk-lily-done', '1'))));
   const [pageA, pageB] = await Promise.all(contexts.map(context => context.newPage()));
-  const connectButton = 'Duos';
+  // The featured "Talk with a learner" card on Duo Talk opens Duos.
+  const connectButton = page => page.getByRole('button', { name: 'Start', exact: true });
+  const connected = page => page.locator('#call[data-connection="connected"]').waitFor();
   async function openChat(page) {
-    await page.getByRole('button', { name: connectButton }).click();
+    await connectButton(page).click();
     const frame = await (await page.locator('iframe[title="Live Character Chat"]').elementHandle()).contentFrame();
     await frame.locator('#find').waitFor();
     return frame;
@@ -67,10 +82,10 @@ try {
     await pageA.getByRole('button', { name: 'Call Lily', exact: true }).click();
     await pageA.getByRole('button', { name: 'End call', exact: true }).waitFor();
     await pageA.getByRole('button', { name: 'End call', exact: true }).click();
-    await pageA.getByRole('button', { name: connectButton }).waitFor();
+    await connectButton(pageA).waitFor();
     await pageA.getByRole('button', { name: 'Unlock with Super' }).click();
     await pageA.getByRole('button', { name: 'Try 1 week for free' }).click();
-    await pageA.getByRole('button', { name: 'Enter the living room' }).click();
+    await pageA.getByRole('button', { name: 'Enter room' }).click();
     await pageA.getByRole('button', { name: 'Leave room', exact: true }).waitFor();
   });
   const errorsPage = await contexts[0].newPage();
@@ -128,16 +143,15 @@ try {
   });
   await pass('Waiting and cancellation release microphone', async () => {
     await a.click('#find');
-    await a.getByText('Waiting for a partner…', { exact: true }).waitFor();
+    await a.getByText('Finding a partner…', { exact: true }).waitFor();
     await a.click('#cancel');
     assert.equal(await a.evaluate(() => captured[0].getTracks()[0].readyState), 'ended');
   });
   await pass('Automatic matching and private complementary roles', async () => {
     await a.click('#find');
-    await a.getByText('Waiting for a partner…', { exact: true }).waitFor();
-    await b.click('[data-character="Zari"]');
+    await a.getByText('Finding a partner…', { exact: true }).waitFor();
     await b.click('#find');
-    for (const page of [a, b]) await page.getByText('Connected · both voices filtered', { exact: true }).waitFor();
+    for (const page of [a, b]) await connected(page);
     assert.match(await a.locator('#role').textContent(), /home by 8/);
     assert.match(await b.locator('#role').textContent(), /after 7/);
   });
@@ -151,8 +165,8 @@ try {
       assert.equal(await page.evaluate(() => worklets.length > 0), true);
     }
   });
-  await pass('Voice effect shifts a 440 Hz signal to both character pitches', async () => {
-    for (const [page, ratio] of [[a, .82], [b, 1.22]]) {
+  await pass('Voice effect shifts a 440 Hz signal to the deep and bright voices', async () => {
+    for (const [page, ratio] of [[a, .78], [b, 1.25]]) {
       const frequency = await page.evaluate(async ratio => {
         const context = worklets.at(-1).context;
         const oscillator = context.createOscillator();
@@ -181,14 +195,20 @@ try {
   await pass('Shared timer, optional hints, repeat request, mute and unmute', async () => {
     await a.waitForFunction(() => document.getElementById('timer').textContent !== '3:00');
     assert.equal(await a.locator('#timer').textContent(), await b.locator('#timer').textContent());
+    // Phrases start open for both people; hiding them is local to one screen.
+    for (const page of [a, b]) assert.equal(await page.locator('#hints').isVisible(), true);
+    assert.match(await a.locator('#hints').textContent(), /八点以前/);
+    assert.match(await b.locator('#hints').textContent(), /七点以后/);
+    await a.click('#help');
+    assert.equal(await a.locator('#hints').isVisible(), false);
+    assert.equal(await b.locator('#hints').isVisible(), true);
     await a.click('#help');
     assert.equal(await a.locator('#hints').isVisible(), true);
-    assert.equal(await b.locator('#hints').isVisible(), false);
     const muteBeforeScroll = await a.locator('#mute').boundingBox();
     await a.locator('#hints div').last().scrollIntoViewIfNeeded();
     assert.deepEqual(await a.locator('#mute').boundingBox(), muteBeforeScroll);
     await a.click('#repeat');
-    await b.getByText('↺ Your partner asks — could you say that again?', { exact: true }).waitFor();
+    await b.getByText('Your partner wants you to repeat that', { exact: true }).waitFor();
     await a.click('#mute');
     assert.equal(await a.evaluate(() => peers.at(-1).getSenders()[0].track.enabled), false);
     await a.click('#mute');
@@ -203,7 +223,8 @@ try {
   await pass('Timer expiry, XP recap, microphone release and phrase persistence', async () => {
     for (const page of [a, b]) {
       await page.locator('#recap').waitFor({ state: 'visible', timeout: 20000 });
-      assert.match(await page.locator('#xp').textContent(), /15 XP/);
+      assert.equal(await page.locator('#xp').isVisible(), true);
+      assert.match(await page.locator('#xp').textContent(), /15/);
       assert.equal(await page.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
     }
     await a.click('#save');
@@ -214,7 +235,7 @@ try {
   await pass('Rematch, early leave and partner notification', async () => {
     await a.click('#find');
     await b.click('#again');
-    for (const page of [a, b]) await page.getByText('Connected · both voices filtered', { exact: true }).waitFor();
+    for (const page of [a, b]) await connected(page);
     await a.click('#leave');
     await b.locator('#recap').waitFor({ state: 'visible' });
     assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
@@ -223,7 +244,7 @@ try {
   await pass('Voice processor failure closes call and releases mic', async () => {
     await a.click('#again');
     await b.click('#again');
-    await a.getByText('Connected · both voices filtered', { exact: true }).waitFor();
+    await connected(a);
     await a.evaluate(() => {
       const voice = worklets.findLast(node => typeof node.onprocessorerror === 'function');
       voice.onprocessorerror(new Event('processorerror'));
@@ -235,7 +256,7 @@ try {
   await pass('Dropped signaling connection fails closed', async () => {
     await a.click('#again');
     await b.click('#again');
-    await a.getByText('Connected · both voices filtered', { exact: true }).waitFor();
+    await connected(a);
     await contexts[0].setOffline(true);
     await a.locator('#recap').waitFor({ state: 'visible', timeout: 12000 });
     assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
@@ -245,14 +266,14 @@ try {
     await b.locator('#recap').waitFor({ state: 'visible', timeout: 15000 });
     await a.click('#again');
     await b.click('#again');
-    await a.getByText('Connected · both voices filtered', { exact: true }).waitFor();
+    await connected(a);
     await a.evaluate(() => { worklets.at(-1).port.onmessage = null; });
     await a.getByText('Voice filter stopped. The microphone is muted and the call has ended.', { exact: true }).waitFor();
     assert.equal(await a.evaluate(() => captured.at(-1).getTracks()[0].readyState), 'ended');
   });
   await pass('Recap returns to Connect and preserves the entry point', async () => {
-    await a.getByRole('button', { name: 'Back to Connect' }).click();
-    await pageA.getByRole('button', { name: connectButton }).waitFor();
+    await a.getByRole('button', { name: 'Back to Duo Talk' }).click();
+    await connectButton(pageA).waitFor();
     assert.equal(await pageA.locator('iframe').count(), 0);
   });
   console.log(JSON.stringify({ passed: results }, null, 2));
