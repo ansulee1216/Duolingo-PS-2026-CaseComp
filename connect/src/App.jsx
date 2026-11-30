@@ -2100,6 +2100,9 @@ export default function App() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
   const [stats, setStats] = useState({ turns: 0, phrases: 0 });
+  // Duo Talk eases people in: Lily first, then a real learner. Finishing a Lily call
+  // moves the main button to the learner card (both stay available the whole time).
+  const [warmedUp, setWarmedUp] = useState(false);
   const [toast, setToast] = useState(null);
 
   // Connect Rooms (Super)
@@ -2245,7 +2248,10 @@ export default function App() {
     setMeSpeaking(false);
     setListening(false);
     setBusy(false);
-    if (phase === 'call' && stats.turns > 0) setPhase('recap');
+    if (phase === 'call' && stats.turns > 0) {
+      setPhase('recap');
+      setWarmedUp(true);
+    }
     else {
       setPhase('idle');
       setMode(null);
@@ -2393,6 +2399,7 @@ export default function App() {
     const screens = {
       'Home tabs': {
         'Connect': () => setTab('connect'),
+        'Connect (after Lily)': () => setWarmedUp(true),
         'Learn': () => setTab('learn'),
         'Safety': () => setTab('safety'),
         'Profile': () => setTab('profile'),
@@ -2424,6 +2431,7 @@ export default function App() {
         setPhase('idle');
         setMode(null);
         setTab('connect');
+        setWarmedUp(false);
         screens[group][name]();
       },
     };
@@ -2620,34 +2628,59 @@ export default function App() {
     </div>
   );
 
-  // One featured option (the live call), with Lily and Rooms as rows around it:
-  // a ladder from no-stakes AI practice to a 3-minute call to open group rooms.
-  const OptionRow = ({ onClick, art, title, chip, trailing }) => (
-    <button onClick={onClick} className="duo-card duo-card-press w-full flex items-center gap-3 px-3.5 py-3 text-left">
-      <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0">{art}</div>
-      <span className="flex-1 min-w-0 flex items-center gap-2 text-[17px] font-black" style={{ color: C.eel }}>
-        {title}
-        {chip}
-      </span>
-      {trailing}
-      <ChevronRight className="w-5 h-5 shrink-0" style={{ color: C.hare }} strokeWidth={3} aria-hidden="true" />
-    </button>
+  // A step label above each card. The order is the point: Lily, then a learner, then rooms.
+  const StepLabel = ({ n, label, done }) => (
+    <div className="flex items-center gap-1.5 px-1 text-[12px] font-black uppercase tracking-wider" style={{ color: done ? C.featherDark : C.hare }}>
+      {done ? <Check className="w-3.5 h-3.5" strokeWidth={4} aria-hidden="true" /> : null}
+      Step {n} · {label}
+    </div>
   );
 
   const ConnectTab = () => (
-    <div className="px-4 pt-3 pb-6 space-y-3">
-      <h1 className="text-[26px] font-black leading-tight" style={{ color: C.eel }}>
+    <div className="px-4 pt-3 pb-6 space-y-2">
+      <h1 className="text-[26px] font-black leading-tight pb-1" style={{ color: C.eel }}>
         Duo Talk
       </h1>
 
-      {/* Featured: a live call with another learner (Duos) */}
+      {/* Step 1: warm up with Lily (AI) */}
+      {StepLabel({ n: 1, label: 'Warm up', done: warmedUp })}
+      <div className="duo-card duo-card-press p-4" onClick={startLily}>
+        <div className="flex items-center gap-3.5">
+          <div className="w-[64px] h-[64px] rounded-2xl overflow-hidden shrink-0 border-2" style={{ borderColor: '#E6DEFF' }}>
+            <LilyAvatarSVG isCardIcon />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-[19px] font-black leading-tight flex items-center gap-2" style={{ color: C.eel }}>
+              Practice with Lily
+              <span aria-hidden="true" className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
+                AI
+              </span>
+            </h2>
+            <p className="text-[14px] font-bold mt-0.5" style={{ color: C.wolf }}>
+              No one else is listening
+            </p>
+          </div>
+        </div>
+        <button
+          className={`duo-btn ${warmedUp ? 'duo-white' : 'duo-purple'} w-full mt-4 py-3 text-[14px]`}
+          onClick={(e) => {
+            e.stopPropagation();
+            startLily();
+          }}
+        >
+          Call Lily
+        </button>
+      </div>
+
+      {/* Step 2: a 3-minute call with another learner (Duos) */}
+      <div className="pt-2">{StepLabel({ n: 2, label: 'Real person' })}</div>
       <div className="duo-card duo-card-press p-4" onClick={openLiveChat}>
         <div className="flex items-center gap-3.5">
-          <div className="relative w-[76px] h-[70px] shrink-0">
-            <div className="absolute left-0 top-0 w-[50px] h-[50px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
+          <div className="relative w-[70px] h-[64px] shrink-0">
+            <div className="absolute left-0 top-0 w-[46px] h-[46px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[0] }}>
               <PeerAvatar preset={0} />
             </div>
-            <div className="absolute right-0 bottom-0 w-[50px] h-[50px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[1] }}>
+            <div className="absolute right-0 bottom-0 w-[46px] h-[46px] rounded-xl overflow-hidden border-2 border-white" style={{ background: AVATAR_BG[1] }}>
               <PeerAvatar preset={1} />
             </div>
           </div>
@@ -2662,7 +2695,7 @@ export default function App() {
         </div>
         <button
           ref={liveButton}
-          className="duo-btn duo-green w-full mt-4 py-3 text-[14px]"
+          className={`duo-btn ${warmedUp ? 'duo-green' : 'duo-white'} w-full mt-4 py-3 text-[14px]`}
           onClick={(e) => {
             e.stopPropagation();
             openLiveChat();
@@ -2672,36 +2705,54 @@ export default function App() {
         </button>
       </div>
 
-      {OptionRow({
-        onClick: startLily,
-        art: <LilyAvatarSVG isCardIcon />,
-        title: 'Call Lily',
-        chip: (
-          <span aria-hidden="true" className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
-            AI
-          </span>
-        )
-      })}
-
-      {OptionRow({
-        onClick: openRooms,
-        art: (
-          <div className="w-full h-full flex items-center justify-center" style={{ background: '#BDEB9B' }}>
-            <div style={{ width: 30, height: 30, borderRadius: 15, overflow: 'hidden', border: `3px solid ${ROSTER[0].ring}`, background: '#fff' }}>
-              <PeerAvatar preset={ROSTER[0].preset} crop />
+      {/* Step 3: open group rooms (Super) */}
+      <div className="pt-2">{StepLabel({ n: 3, label: 'Groups' })}</div>
+      <div className="duo-card duo-card-press p-4" onClick={openRooms}>
+        <div className="relative rounded-xl overflow-hidden" style={{ height: 112, background: '#EBCB9F' }}>
+          <svg width="100%" height="100%" viewBox="0 0 300 112" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
+            <rect width="300" height="112" fill="#EBCB9F" />
+            {[0, 1, 2, 3, 4].map((i) => (
+              <line key={i} x1="0" y1={i * 24 + 12} x2="300" y2={i * 24 + 12} stroke="#D9AE7B" strokeWidth="2" />
+            ))}
+            <rect x="40" y="14" width="190" height="84" rx="18" fill="#BDEB9B" />
+            <rect x="70" y="80" width="130" height="26" rx="10" fill="#1CB0F6" />
+            <rect x="70" y="96" width="130" height="10" rx="5" fill="#1899D6" />
+            <rect x="112" y="34" width="50" height="22" rx="8" fill="#B07A4F" />
+            <circle cx="262" cy="30" r="16" fill="#58CC02" />
+            <circle cx="262" cy="34" r="12" fill="#C46A3A" />
+            <circle cx="250" cy="90" r="40" fill="#FFE9A8" opacity=".5" />
+            <circle cx="104" cy="48" r="44" fill="none" stroke="rgba(88,167,0,.55)" strokeWidth="3" strokeDasharray="6 6" />
+          </svg>
+          {[
+            { p: ROSTER[0], x: 70, y: 18 },
+            { p: ROSTER[3], x: 108, y: 44 },
+            { p: ROSTER[5], x: 56, y: 56 },
+            { p: ROSTER[6], x: 214, y: 50 }
+          ].map(({ p, x, y }) => (
+            <div key={p.id} style={{ position: 'absolute', left: x, top: y, width: 34, height: 34, borderRadius: 17, overflow: 'hidden', border: `3px solid ${p.ring}`, background: '#fff' }}>
+              <PeerAvatar preset={p.preset} crop />
             </div>
-          </div>
-        ),
-        title: 'Rooms',
-        chip: (
-          <span aria-hidden="true" className="super-chip">
+          ))}
+          <div aria-hidden="true" style={{ position: 'absolute', left: 230, top: 18, background: '#fff', borderRadius: 10, padding: '2px 7px', fontSize: 11, fontWeight: 900, color: C.eel, border: `2px solid ${C.swan}` }}>¡Hola!</div>
+          <span className="super-chip" style={{ position: 'absolute', left: 8, top: 8 }}>
             SUPER
           </span>
-        ),
-        trailing: !subscribed && <Lock className="w-4 h-4 shrink-0" style={{ color: C.hare }} strokeWidth={3} aria-hidden="true" />
-      })}
+        </div>
+        <h2 className="text-[19px] font-black leading-tight mt-3" style={{ color: C.eel }}>
+          Rooms
+        </h2>
+        <button
+          className="duo-btn duo-super w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2"
+          onClick={(e) => {
+            e.stopPropagation();
+            openRooms();
+          }}
+        >
+          {!subscribed && <Lock className="w-4 h-4" strokeWidth={3} />} {subscribed ? 'Enter a room' : 'Unlock with Super'}
+        </button>
+      </div>
 
-      {IdentitySummary()}
+      <div className="pt-3">{IdentitySummary()}</div>
 
       <button
         onClick={() => goTab('safety')}
