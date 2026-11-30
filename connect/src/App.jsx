@@ -72,6 +72,107 @@ const C = {
   nightBorder: '#37464F'
 };
 
+// Duolingo-style rounded flags (emoji flags render inconsistently and look off-brand)
+const starPts = (cx, cy, r, rot = -90) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = ((rot + i * 36) * Math.PI) / 180;
+    const rr = i % 2 ? r * 0.4 : r;
+    return `${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`;
+  }).join(' ');
+
+const FLAG_ART = {
+  ES: (
+    <>
+      <rect width="32" height="24" fill="#C60B1E" />
+      <rect y="6" width="32" height="12" fill="#FFC400" />
+      <rect x="7" y="9" width="5" height="6" rx="1" fill="#C60B1E" />
+      <rect x="8.5" y="10.5" width="2" height="3" fill="#FFC400" />
+    </>
+  ),
+  JA: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <circle cx="16" cy="12" r="6.5" fill="#BC002D" />
+    </>
+  ),
+  ZH: (
+    <>
+      <rect width="32" height="24" fill="#DE2910" />
+      <polygon points={starPts(7, 7, 4)} fill="#FFDE00" />
+      {[[13, 3], [15, 6], [15, 10], [13, 13]].map(([x, y], i) => (
+        <polygon key={i} points={starPts(x, y, 1.3, -90 + i * 20)} fill="#FFDE00" />
+      ))}
+    </>
+  ),
+  EN: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      {[0, 2, 4, 6, 8, 10, 12].map((i) => (
+        <rect key={i} y={(i * 24) / 13} width="32" height={24 / 13} fill="#B22234" />
+      ))}
+      <rect width="14" height={(24 * 7) / 13} fill="#3C3B6E" />
+      {[[3, 3], [7, 3], [11, 3], [5, 6.5], [9, 6.5], [3, 10], [7, 10], [11, 10]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r=".8" fill="#fff" />
+      ))}
+    </>
+  ),
+  KO: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <path d="M10 12a6 6 0 0112 0z" fill="#CD2E3A" />
+      <path d="M10 12a6 6 0 0012 0z" fill="#0047A0" />
+      <circle cx="13" cy="12" r="3" fill="#CD2E3A" />
+      <circle cx="19" cy="12" r="3" fill="#0047A0" />
+      {[[4, 4, 35], [26, 4, -35], [4, 18, -35], [26, 18, 35]].map(([x, y, r], i) => (
+        <g key={i} transform={`rotate(${r} ${x + 1.5} ${y + 1.5})`} fill="#000">
+          <rect x={x} y={y} width="3" height=".7" />
+          <rect x={x} y={y + 1.2} width="3" height=".7" />
+          <rect x={x} y={y + 2.4} width="3" height=".7" />
+        </g>
+      ))}
+    </>
+  ),
+  FR: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <rect width="11" height="24" fill="#0055A4" />
+      <rect x="21" width="11" height="24" fill="#EF4135" />
+    </>
+  ),
+  HI: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <rect width="32" height="8" fill="#FF9933" />
+      <rect y="16" width="32" height="8" fill="#138808" />
+      <circle cx="16" cy="12" r="3" fill="none" stroke="#000080" strokeWidth="1" />
+      <circle cx="16" cy="12" r=".8" fill="#000080" />
+    </>
+  )
+};
+
+const CourseFlag = ({ code, width = 32, className = '', style }) => {
+  const id = `flag-clip-${code}`;
+  return (
+    <svg
+      width={width}
+      height={(width * 24) / 32}
+      viewBox="0 0 32 24"
+      className={`inline-block shrink-0 align-middle ${className}`}
+      style={style}
+      role="img"
+      aria-label={LANGS[code]?.name ?? code}
+    >
+      <defs>
+        <clipPath id={id}>
+          <rect width="32" height="24" rx="4.5" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${id})`}>{FLAG_ART[code]}</g>
+      <rect x="1" y="1" width="30" height="22" rx="3.5" fill="none" stroke="rgba(0,0,0,.14)" strokeWidth="2" />
+    </svg>
+  );
+};
+
 const PHONE_W = 390;
 const PHONE_H = 844;
 
@@ -2128,7 +2229,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
             <span className="super-chip">SUPER</span>
           </div>
           <div style={{ fontSize: 11, fontWeight: 800, color: C.wolf }}>
-            {LANGS[code].flag} {LANGS[code].name} · {people.length} people here · you're {myLevel.label}
+            <CourseFlag code={code} width={16} className="mr-1 -mt-0.5" />{LANGS[code].name} · {people.length} people here · you're {myLevel.label}
           </div>
         </div>
       </div>
@@ -2829,9 +2930,8 @@ export default function App() {
         className="flex items-center rounded-lg transition-opacity duration-200 hover:opacity-80"
         title="Switch course"
       >
-        <span className="w-[30px] h-[22px] rounded-[6px] overflow-hidden flex items-center justify-center text-[30px] leading-none border-2" style={{ borderColor: C.swan }}>
-          {course.flag}
-        </span>
+        <CourseFlag code={course.code} width={32} />
+        <span className="ml-2 font-extrabold text-[16px]" style={{ color: C.wolf }}>35</span>
       </button>
       <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: C.fox }}>
         {StatIcon.streak} 365
@@ -3440,7 +3540,7 @@ export default function App() {
                   className="py-2 rounded-xl border-2 flex flex-col items-center"
                   style={{ borderColor: active ? C.blueJay : C.swan, background: active ? C.iguana : '#fff', boxShadow: `0 3px 0 ${active ? C.blueJay : C.swan}` }}
                 >
-                  <span className="text-[22px] leading-none">{c.flag}</span>
+                  <CourseFlag code={c.code} width={34} />
                   <span className="text-[13px] font-black mt-1" style={{ color: active ? C.macawDark : C.eel }}>
                     {c.name}
                   </span>
@@ -3500,7 +3600,7 @@ export default function App() {
                   style={{ borderColor: active ? C.feather : C.swan, background: active ? C.seaSponge : '#fff', color: active ? C.featherDark : C.wolf }}
                 >
                   {active && <Check className="w-3.5 h-3.5" strokeWidth={4} />}
-                  {LANGS[l].flag} {LANGS[l].name}
+                  <CourseFlag code={l} width={20} className="mr-0.5" /> {LANGS[l].name}
                 </button>
               );
             })}
@@ -4028,7 +4128,7 @@ export default function App() {
                 style={{ background: courseIdx === i ? C.macaw : C.night, color: '#fff' }}
                 title={`${c.name} (${i + 1})`}
               >
-                {c.flag} {c.code}
+                <CourseFlag code={c.code} width={18} className="mr-1" />{c.code}
               </button>
             ))}
           </div>
