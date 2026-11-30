@@ -43,7 +43,9 @@ import {
   Bot,
   AudioLines,
   Star,
-  BookOpen
+  BookOpen,
+  Languages,
+  Turtle
 } from 'lucide-react';
 
 /* ==========================================================================
@@ -261,9 +263,45 @@ const splitSub = (text) => {
   return m ? { main: m[1], sub: m[2] } : { main: text, sub: null };
 };
 
-// Lily talks in English with bits of the course language mixed in; each bit is
-// spoken by that language's voice.
-const LILY_VOICE = { pitch: 0.8, rate: 0.95, character: 'lily', base: 'en-US' };
+// Lily speaks only the course language, in her own voice for that language.
+const LILY_VOICE = { pitch: 0.8, rate: 0.95, character: 'lily' };
+const LILY_SLOW_RATE = 0.72;
+
+// Match what the learner said or typed to the closest scripted reply, so free
+// speech still moves the conversation along. Compares words for Latin scripts
+// and character pairs for Chinese/Japanese; ties and no overlap pick the first.
+const normalizeSpeech = (s) =>
+  spokenText(s)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const speechUnits = (s) => {
+  const n = normalizeSpeech(s);
+  if (isCJK(n)) {
+    const chars = n.replace(/\s/g, '');
+    return new Set(chars.length < 2 ? [chars] : Array.from({ length: chars.length - 1 }, (_, i) => chars.slice(i, i + 2)));
+  }
+  return new Set(n.split(' ').filter((w) => w.length > 1));
+};
+const closestOption = (heard, options) => {
+  const said = speechUnits(heard);
+  let best = options[0];
+  let bestScore = 0;
+  options.forEach((o) => {
+    const units = speechUnits(o.say);
+    let shared = 0;
+    units.forEach((u) => said.has(u) && shared++);
+    const score = units.size ? shared / units.size : 0;
+    if (score > bestScore) {
+      best = o;
+      bestScore = score;
+    }
+  });
+  return best;
+};
 
 // --- Synthetic voice options -------------------------------------------------
 const SYNTH_VOICES = [
@@ -311,6 +349,14 @@ const PeerAvatar = ({ preset = 0, isSpeaking = false, crop = false, contain = fa
 
 /* ==========================================================================
    CONVERSATION CONTENT
+   Lily speaks only the course language. Each of her lines is
+   "target text (English)"; the English is shown, never spoken.
+
+   A call walks a small dialogue graph. Lily asks something (node.line), the
+   learner picks or says a reply (node.options), and Lily reacts to that
+   specific reply (option.reply, with option.tip as feedback) before moving to
+   option.next. Options without `next` end the call. `stiff` marks textbook
+   phrasing Lily gently pushes back on, so a learner hears the natural version.
    ========================================================================== */
 const COURSES = [
   {
@@ -318,71 +364,325 @@ const COURSES = [
     name: 'Spanish',
     speechLang: 'es-ES',
     voicePreview: '¡Hola! Encantado de conocerte.',
-    lilyGreeting:
-      "Ugh, hi. Skip the textbook grammar — how would you actually ask for iced coffee in Madrid without sounding like a robot?",
-    lilyTopics: [
-      {
-        label: 'Order like a local',
-        userSay: '¡Buenas! Me pones un café con hielo porfa, que hace un calorazo.',
-        reply: 'Wait… "me pones" and "porfa"? Okay, I\'m mildly impressed. You actually sound like you live in Malasaña.',
-        tip: '"Me pones…" + "porfa" sounds natural; "Quisiera un café" sounds stiff.'
-      },
-      {
-        label: 'Weekend plans',
-        userSay: '¿Qué plan hay para este finde, Lily? ¿Salimos de tapeo?',
-        reply: 'I was planning to stare at my ceiling and listen to indie rock, but tapas sound tolerable. Good use of "finde".',
-        tip: '"Finde" = fin de semana (weekend).'
-      },
-      {
-        label: 'Compliment her sweater',
-        userSay: 'Me flipa tu suéter morado, te queda genial.',
-        reply: 'Obviously. I wear it every single day. "Me flipa" gets you bonus street cred, though.',
-        tip: '"Me flipa" = I love it.'
+    lily: {
+      repeat: { say: '¿Puedes repetirlo más despacio? (Can you say that again, slower?)', reply: 'Vale. Más despacio. (Okay. Slower.)' },
+      start: 'coffee',
+      nodes: {
+        coffee: {
+          line: 'Hola. Aquí en Madrid hace un calor horrible. ¿Cómo pedirías un café con hielo? (Hi. It\'s brutally hot here in Madrid. How would you order an iced coffee?)',
+          options: [
+            {
+              label: 'Order like a local',
+              say: '¡Buenas! Me pones un café con hielo, porfa.',
+              reply: '¿"Me pones" y "porfa"? Vale, estoy un poco impresionada. (“Me pones” and “porfa”? Okay, I\'m a little impressed.)',
+              tip: '"Me pones…" + "porfa" is how people actually order in Spain.',
+              next: 'weekend'
+            },
+            {
+              label: 'Order politely',
+              say: 'Buenos días. Quisiera un café con hielo, por favor.',
+              reply: 'Correcto, pero suenas como un audiolibro. En un bar se dice "me pones un café". (Correct, but you sound like an audiobook. At a bar you say “me pones un café”.)',
+              tip: '"Quisiera" is fine but stiff. "Me pones…" sounds natural at a bar.',
+              stiff: true,
+              next: 'weekend'
+            },
+            {
+              label: 'Ask what she orders',
+              say: '¿Y tú qué pides, Lily?',
+              reply: 'Un café solo. Negro, como mi alma. (A black coffee. Black, like my soul.)',
+              tip: '"¿Y tú?" bounces a question back and keeps a chat going.',
+              next: 'weekend'
+            }
+          ]
+        },
+        weekend: {
+          line: 'Bueno. ¿Qué haces este finde? (Anyway. What are you doing this weekend?)',
+          options: [
+            {
+              label: 'Invite her for tapas',
+              say: '¿Salimos de tapeo el sábado?',
+              reply: '¿Tapeo? Pensaba quedarme en casa escuchando indie… pero vale. (Tapas? I was going to stay home listening to indie… but fine.)',
+              tip: '"Ir de tapeo" = going out for tapas, bar to bar. "Finde" = weekend.',
+              next: 'where'
+            },
+            {
+              label: 'Say you\'re staying in',
+              say: 'Nada especial, me quedo en casa.',
+              reply: 'Por fin alguien que me entiende. Plan perfecto. (Finally, someone who gets me. Perfect plan.)',
+              tip: '"Me quedo en casa" = I\'m staying in.',
+              next: 'music'
+            },
+            {
+              label: 'Ask about her plans',
+              say: 'No sé todavía. ¿Y tú, qué planes tienes?',
+              reply: 'Mirar al techo. Es mi hobby. (Stare at the ceiling. It\'s my hobby.)',
+              next: 'music'
+            }
+          ]
+        },
+        where: {
+          line: '¿Y a dónde vamos? Yo no conozco nada por aquí. (So where do we go? I don\'t know anywhere around here.)',
+          options: [
+            {
+              label: 'Suggest La Latina',
+              say: 'Vamos a La Latina, hay mil bares.',
+              reply: 'La Latina un sábado… cuánta gente. Pero vale, sobreviviré. (La Latina on a Saturday… so many people. But fine, I\'ll survive.)',
+              tip: '"Vamos a…" suggests a plan: let\'s go to…',
+              next: 'bye'
+            },
+            {
+              label: 'Let her choose',
+              say: 'Me da igual, elige tú.',
+              reply: 'Vale. Elijo un bar oscuro y tranquilo. (Okay. I pick a dark, quiet bar.)',
+              tip: '"Me da igual" = I don\'t mind, whatever works.',
+              next: 'bye'
+            }
+          ]
+        },
+        music: {
+          line: '¿Y qué música escuchas? Y no digas reguetón. (And what music do you listen to? And don\'t say reggaeton.)',
+          options: [
+            {
+              label: 'Admit you love reggaeton',
+              say: 'Pues… me flipa el reguetón.',
+              reply: 'Te pedí una cosa. Una. (I asked you for one thing. One.)',
+              tip: '"Me flipa" = I love it. Very Spain.',
+              next: 'bye'
+            },
+            {
+              label: 'Say indie rock',
+              say: 'Indie rock, como tú.',
+              reply: 'Vale. Ahora sí podemos ser amigos. (Okay. Now we can be friends.)',
+              next: 'bye'
+            }
+          ]
+        },
+        bye: {
+          line: 'Bueno, me tengo que ir. Hablas mejor de lo que pensaba. (Well, I have to go. You speak better than I expected.)',
+          options: [
+            {
+              label: 'Say bye casually',
+              say: '¡Venga, hasta luego!',
+              reply: 'Chao. (Bye.)',
+              tip: '"Venga" wraps up a chat naturally in Spain.'
+            },
+            {
+              label: 'Thank her',
+              say: '¡Gracias, Lily! Nos vemos.',
+              reply: '¿Ves? Ni tan mal. Chao. (See? Not bad at all. Bye.)',
+              tip: '"Nos vemos" = see you around.'
+            }
+          ]
+        }
       }
-    ],
+    }
   },
   {
     code: 'JA',
     name: 'Japanese',
     speechLang: 'ja-JP',
     voicePreview: 'はじめまして！よろしくね。',
-    lilyGreeting:
-      "Yahho. Textbooks make everyone sound like a 19th-century samurai. Show me you can chat casually in Tokyo.",
-    lilyTopics: [
-      {
-        label: 'Quick konbini run',
-        userSay: 'ちょっとコンビニ行ってくるね！何かいる？ (Chotto konbini itte kuru ne! Nani ka iru?)',
-        reply: 'Ooh, dropping particles naturally. Grab me a melonpan. Your pitch accent on "konbini" was spot on.',
-        tip: 'Dropping は/を in casual speech sounds much more natural.'
-      },
-      {
-        label: 'React with "maji de?"',
-        userSay: 'えっ、マジで？それめっちゃヤバいね！ (E, maji de? Sore meccha yabai ne!)',
-        reply: '"Maji de" and "meccha yabai"… congratulations, you officially speak fluent Harajuku teenager.',
-        tip: '"めっちゃヤバい" = super crazy / amazing, depending on tone.'
+    lily: {
+      repeat: { say: 'もう一回、ゆっくり言って？ (Mō ikkai, yukkuri itte?)', reply: 'いいよ。ゆっくりね。 (Sure. Slowly.)' },
+      start: 'casual',
+      nodes: {
+        casual: {
+          line: 'やっほー。教科書の日本語って、ちょっとかたいよね。今日はタメ口で話そう？ (Hey. Textbook Japanese is kind of stiff, right? Let\'s talk casually today?)',
+          options: [
+            {
+              label: 'Agree casually',
+              say: 'うん、いいよ！ (Un, ii yo!)',
+              reply: 'お、いい感じ。じゃあ始めよう。 (Oh, nice. Let\'s start, then.)',
+              tip: '"うん" is the casual yes; "はい" is the polite one.',
+              next: 'konbini'
+            },
+            {
+              label: 'Agree politely',
+              say: 'はい、よろしくお願いいたします。 (Hai, yoroshiku onegai itashimasu.)',
+              reply: 'かたっ！面接じゃないんだから。「うん」でいいよ。 (So stiff! It\'s not a job interview. Just say “un”.)',
+              tip: '"よろしくお願いいたします" is very formal. With friends: "よろしくね".',
+              stiff: true,
+              next: 'konbini'
+            }
+          ]
+        },
+        konbini: {
+          line: 'ちょっとコンビニ行くけど、何かいる？ (I\'m popping to the konbini. Need anything?)',
+          options: [
+            {
+              label: 'Ask for melon pan',
+              say: 'メロンパン買ってきて！ (Meronpan katte kite!)',
+              reply: 'メロンパン？…私もそれ好き。二つ買うね。 (Melon pan? …I like that too. I\'ll get two.)',
+              tip: '〜てきて = go do ~ and come back. 買ってきて = go buy it for me.',
+              next: 'weekend'
+            },
+            {
+              label: 'Say no thanks',
+              say: 'ううん、大丈夫。ありがとう。 (Uun, daijōbu. Arigatō.)',
+              reply: 'りょーかい。 (Got it.)',
+              tip: '"大丈夫" doubles as a soft "no thanks".',
+              next: 'weekend'
+            },
+            {
+              label: 'Offer to come along',
+              say: '一緒に行こうか？ (Issho ni ikō ka?)',
+              reply: 'いや、一人で行く。人混み苦手だから。 (Nah, I\'ll go alone. I\'m not great with crowds.)',
+              tip: '〜ようか = "shall I / shall we…?", a casual offer.',
+              next: 'weekend'
+            }
+          ]
+        },
+        weekend: {
+          line: '週末、何してる？ (What are you up to this weekend?)',
+          options: [
+            {
+              label: 'Going to Harajuku',
+              say: '原宿に行くよ！めっちゃ楽しみ！ (Harajuku ni iku yo! Meccha tanoshimi!)',
+              reply: '原宿…人多すぎ。でも「めっちゃ楽しみ」は自然だね。 (Harajuku… way too many people. But “meccha tanoshimi” sounds natural.)',
+              tip: 'めっちゃ = super. Casual, and used everywhere now.',
+              next: 'tickets'
+            },
+            {
+              label: 'Lazing around at home',
+              say: '家でゴロゴロするつもり。 (Ie de gorogoro suru tsumori.)',
+              reply: 'ゴロゴロ…最高の予定。わかってるね。 (Lazing around… the best plan. You get it.)',
+              tip: 'ゴロゴロ = lazing around. Japanese loves sound words.',
+              next: 'tickets'
+            }
+          ]
+        },
+        tickets: {
+          line: 'ところで、昨日ライブのチケット当たったんだ。 (By the way, I won concert tickets yesterday.)',
+          options: [
+            {
+              label: 'React: "for real?!"',
+              say: 'えっ、マジで？すごいじゃん！ (E, maji de? Sugoi jan!)',
+              reply: 'マジ。…一枚余ってるけど、来る？ (For real. …I have a spare one. Wanna come?)',
+              tip: 'マジで？= seriously?! The go-to casual reaction.',
+              next: 'bye'
+            },
+            {
+              label: 'Congratulate her',
+              say: 'それはおめでとうございます。 (Sore wa omedetō gozaimasu.)',
+              reply: 'ありがとう…でも友達だし、「マジで？」でいいよ。 (Thanks… but we\'re friends. “Maji de?” is fine.)',
+              tip: '"おめでとうございます" is polite. Friends just say "おめでとう!" or "マジで?"',
+              stiff: true,
+              next: 'bye'
+            }
+          ]
+        },
+        bye: {
+          line: 'じゃ、そろそろ行くね。 (Okay, I should get going.)',
+          options: [
+            {
+              label: 'Say see you',
+              say: 'うん、またね！ (Un, mata ne!)',
+              reply: 'ばいばい。 (Bye-bye.)',
+              tip: 'またね = see you. The casual goodbye between friends.'
+            },
+            {
+              label: 'Say it was fun',
+              say: 'ありがとう、楽しかった！ (Arigatō, tanoshikatta!)',
+              reply: 'うん、私も…ちょっとだけ。 (Yeah, me too… a little.)',
+              tip: '楽しかった = that was fun (past of 楽しい).'
+            }
+          ]
+        }
       }
-    ],
+    }
   },
   {
     code: 'ZH',
     name: 'Chinese',
     speechLang: 'zh-CN',
     voicePreview: '你好！很高兴认识你。',
-    lilyGreeting: "Nǐ hǎo. Everyone says tones are the hardest part — so let's test all four in a real chat.",
-    lilyTopics: [
-      {
-        label: 'Order boba with tones',
-        userSay: '老板，我要一杯少冰半糖的珍珠奶茶！ (Wǒ yào yī bēi shǎo bīng bàn táng de zhēnzhū nǎichá!)',
-        reply: 'Third tone on "shǎo," fourth on "bàn" — crystal clear. You actually get your boba.',
-        tip: '3rd → 4th tone: shǎo bīng bàn táng.'
-      },
-      {
-        label: 'Use "juéjuézǐ"',
-        userSay: '这家店的奶茶真的绝绝子！ (Zhè jiā diàn de nǎichá zhēn de juéjuézǐ!)',
-        reply: 'Did you just say "juéjuézǐ"? You spend way too much time on Xiaohongshu. Respect.',
-        tip: '绝绝子 (juéjuézǐ) = absolutely iconic.'
+    lily: {
+      repeat: { say: '可以再说一遍吗？慢一点儿。 (Kěyǐ zài shuō yí biàn ma? Màn yìdiǎnr.)', reply: '好，慢一点儿。 (Okay, a bit slower.)' },
+      start: 'boba',
+      nodes: {
+        boba: {
+          line: '你好。我们在奶茶店，你要喝什么？ (Hi. We\'re at a boba shop. What are you getting?)',
+          options: [
+            {
+              label: 'Order with all four tones',
+              say: '老板，我要一杯少冰半糖的珍珠奶茶！ (Lǎobǎn, wǒ yào yì bēi shǎo bīng bàn táng de zhēnzhū nǎichá!)',
+              reply: '少冰半糖，声调都对。你好像本地人。 (Less ice, half sugar. Every tone right. You sound like a local.)',
+              tip: 'shǎo bīng bàn táng runs 3rd → 1st → 4th → 2nd tone.',
+              next: 'taste'
+            },
+            {
+              label: 'Ask what she recommends',
+              say: '你推荐什么？ (Nǐ tuījiàn shénme?)',
+              reply: '我只喝黑咖啡。不过这家的乌龙奶茶还行。 (I only drink black coffee. But their oolong milk tea is okay.)',
+              tip: '推荐 (tuījiàn) = recommend. Handy anywhere.',
+              next: 'taste'
+            },
+            {
+              label: 'Just order water',
+              say: '我要一杯水。 (Wǒ yào yì bēi shuǐ.)',
+              reply: '在奶茶店喝水？好吧，你很特别。 (Water at a boba shop? Okay, you\'re one of a kind.)',
+              tip: '一 becomes 4th tone (yì) before 1st, 2nd and 3rd tones: yì bēi.',
+              next: 'taste'
+            }
+          ]
+        },
+        taste: {
+          line: '怎么样？好喝吗？ (So? Is it good?)',
+          options: [
+            {
+              label: 'Call it iconic',
+              say: '真的绝绝子！ (Zhēn de juéjuézǐ!)',
+              reply: '绝绝子？你小红书刷太多了。 (Juéjuézǐ? You scroll Xiaohongshu way too much.)',
+              tip: '绝绝子 (juéjuézǐ) = absolutely iconic. Internet slang.',
+              next: 'weekend'
+            },
+            {
+              label: 'Say it\'s too sweet',
+              say: '有点儿太甜了。 (Yǒudiǎnr tài tián le.)',
+              reply: '对吧？所以我只喝咖啡。 (Right? That\'s why I only drink coffee.)',
+              tip: '有点儿 + adjective = a bit too…, a gentle complaint.',
+              next: 'weekend'
+            }
+          ]
+        },
+        weekend: {
+          line: '对了，你周末有空吗？ (Oh right, are you free this weekend?)',
+          options: [
+            {
+              label: 'Suggest going shopping',
+              say: '有空！我们一起去逛街吧。 (Yǒu kòng! Wǒmen yìqǐ qù guàngjiē ba.)',
+              reply: '逛街？人太多了。不过可以，看在你声调的份上。 (Shopping? Too many people. But fine, for the sake of your tones.)',
+              tip: '吧 (ba) at the end turns a statement into "let\'s…".',
+              next: 'bye'
+            },
+            {
+              label: 'Say you\'re busy',
+              say: '不好意思，我周末要上课。 (Bù hǎo yìsi, wǒ zhōumò yào shàngkè.)',
+              reply: '没事。我本来也想在家听音乐。 (No worries. I wanted to stay home with music anyway.)',
+              tip: '不好意思 = sorry, excuse me. Softer than 对不起.',
+              next: 'bye'
+            }
+          ]
+        },
+        bye: {
+          line: '好啦，我得走了。你的中文比我想的好。 (Okay, I have to go. Your Chinese is better than I thought.)',
+          options: [
+            {
+              label: 'Be modest',
+              say: '哪里哪里，还差得远呢。 (Nǎlǐ nǎlǐ, hái chà de yuǎn ne.)',
+              reply: '哪里哪里，很地道。拜拜。 (“Nǎlǐ nǎlǐ”, very authentic. Bye.)',
+              tip: '哪里哪里 = oh, not at all. The modest reply to a compliment.'
+            },
+            {
+              label: 'Just say thanks',
+              say: '谢谢！拜拜，下次见！ (Xièxie! Bàibài, xiàcì jiàn!)',
+              reply: '嗯，下次见。 (Mm, see you next time.)',
+              tip: '下次见 = see you next time.'
+            }
+          ]
+        }
       }
-    ],
+    }
   }
 ];
 
@@ -479,6 +779,9 @@ const STYLES = `
   .duo-card-press { transition: transform .08s ease, box-shadow .08s ease; cursor: pointer; }
   /* Press the card only when the press isn't on its own button (that button presses itself) */
   .duo-card-press:active:not(:has(button:active)) { transform: translateY(4px); box-shadow: 0 0 0 0 transparent; }
+  .reply-option { transition: background-color .2s ease, opacity .2s ease, transform .1s ease-out, box-shadow .1s ease-out; }
+  .reply-option:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 transparent !important; }
+  @media (hover: hover) and (pointer: fine) { .reply-option:hover:not(:disabled) { background-color: #F7F7F7 !important; } }
   .duo-chip { transition: transform .08s ease, box-shadow .08s ease, color .15s ease; }
   .duo-chip:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 0 transparent !important; }
   .duo-tooltip { position: relative; }
@@ -526,6 +829,7 @@ const STYLES = `
     .duo-talk, .avatar-talk, .floaty, .ring-pulse, .speak-ring, .twinkle, .flicker, .eq-bar, .animate-ping { animation: none !important; }
     .duo-btn, .duo-card-press, .duo-chip { transition-property: filter, color, background-color; }
     .avatar-choice:active { transform: none; }
+    .reply-option:active:not(:disabled) { transform: none; }
   }
 `;
 
@@ -2099,6 +2403,10 @@ export default function App() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
   const [stats, setStats] = useState({ turns: 0, phrases: 0 });
+  // Where the Lily conversation is: the node whose replies are on offer, or null once she's said bye
+  const [nodeId, setNodeId] = useState(null);
+  const [learned, setLearned] = useState([]); // tips Lily gave, for the recap
+  const [showTranslation, setShowTranslation] = useState(true);
   // Duo Talk eases people in: the learner call unlocks after a call with Lily, like a
   // locked node on the Learn path. Saved per browser; presenter controls skip the lock.
   const LILY_DONE_KEY = 'duo-talk-lily-done';
@@ -2146,7 +2454,7 @@ export default function App() {
   const inCallFlow = ['ringing', 'call', 'recap'].includes(phase);
 
   const callToken = useRef(0);
-  const topicCursor = useRef(0);
+  const lastLilyLine = useRef(null); // what "say that again" repeats
   const timers = useRef([]);
   const toastTimer = useRef(null);
   const transcriptRef = useRef(null);
@@ -2167,14 +2475,8 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   };
   const pushLine = (line) => setTranscript((t) => [...t, { id: Date.now() + Math.random(), ...line }]);
-  const partnerVoice = () => ({ pitch: 0.8, rate: 0.95 });
-  const topics = () => course.lilyTopics;
-  const nextTopic = () => {
-    const list = topics();
-    const t = list[topicCursor.current % list.length];
-    topicCursor.current += 1;
-    return t;
-  };
+  const script = course.lily;
+  const node = nodeId ? script.nodes[nodeId] : null;
 
   // ---- responsive phone scaling -------------------------------------------
   useEffect(() => {
@@ -2210,13 +2512,23 @@ export default function App() {
   const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
   // ---- partner line -----------------------------------------------------------
-  const partnerSays = async (text, tip, token, who = mode) => {
-    pushLine({ who: 'them', text, tip });
-    if (tip) setStats((s) => ({ ...s, phrases: s.phrases + 1 }));
+  const partnerSays = async (text, tip, token, { slow = false } = {}) => {
+    pushLine({ who: 'them', text, tip, slow });
+    if (tip) {
+      setStats((s) => ({ ...s, phrases: s.phrases + 1 }));
+      setLearned((l) => [...l, tip]);
+    }
     setPartnerSpeaking(true);
-    const voice = who === 'lily' ? LILY_VOICE : partnerVoice();
-    await speakLine(text, { lang: course.speechLang, ...voice });
+    await speakLine(text, { lang: course.speechLang, ...LILY_VOICE, ...(slow && { rate: LILY_SLOW_RATE }) });
     if (callToken.current === token) setPartnerSpeaking(false);
+  };
+
+  // Lily asks the question at a node, then hands the turn back.
+  const lilyAsks = async (id, token) => {
+    const next = script.nodes[id];
+    setNodeId(id);
+    lastLilyLine.current = next.line;
+    await partnerSays(next.line, null, token);
   };
 
   // ---- start flows -------------------------------------------------------------
@@ -2231,7 +2543,9 @@ export default function App() {
     setListening(false);
     setBusy(false);
     setKeyboardOpen(false);
-    topicCursor.current = 0;
+    setNodeId(null);
+    setLearned([]);
+    lastLilyLine.current = null;
   };
 
   const startLily = () => {
@@ -2241,7 +2555,9 @@ export default function App() {
     setMode('lily');
     setPhase('ringing');
     // Fetch Lily's lines while the phone rings, so she answers without a pause.
-    [course.lilyGreeting, ...course.lilyTopics.map((t) => t.reply)].forEach((line) =>
+    // Her opener goes first, then each question, then her reactions.
+    const nodes = Object.values(script.nodes);
+    [script.nodes[script.start].line, ...nodes.map((n) => n.line), ...nodes.flatMap((n) => n.options.map((o) => o.reply))].forEach((line) =>
       prefetchSpeech(spokenText(line), { lang: course.speechLang, ...LILY_VOICE })
     );
     playDuoSound('ring');
@@ -2250,7 +2566,11 @@ export default function App() {
       if (callToken.current !== token) return;
       playDuoSound('connect');
       setPhase('call');
-      later(() => partnerSays(course.lilyGreeting, null, token, 'lily'), 450);
+      setBusy(true);
+      later(async () => {
+        await lilyAsks(script.start, token);
+        if (callToken.current === token) setBusy(false);
+      }, 450);
     }, 2000);
   };
 
@@ -2282,11 +2602,11 @@ export default function App() {
   };
 
   // ---- the user speaks -----------------------------------------------------------
-  const userSays = async (text, topic) => {
-    if (phase !== 'call') return;
+  // `option` is the scripted reply this turn counts as; `text` is what they actually
+  // said or typed (shown in the transcript), which may differ from option.say.
+  const userSays = async (text, option) => {
+    if (phase !== 'call' || busy || !option) return;
     const token = callToken.current;
-
-    if (busy) return;
     playDuoSound('pop');
     setBusy(true);
     pushLine({ who: 'me', text });
@@ -2297,25 +2617,59 @@ export default function App() {
     setMeSpeaking(false);
     await sleep(350);
     if (callToken.current !== token) return;
-    const t = topic || nextTopic();
-    await partnerSays(t.reply, t.tip, token);
+    lastLilyLine.current = option.reply;
+    await partnerSays(option.reply, option.tip, token);
+    if (callToken.current !== token) return;
+    if (option.next) {
+      await sleep(450);
+      if (callToken.current !== token) return;
+      await lilyAsks(option.next, token);
+      if (callToken.current === token) setBusy(false);
+    } else {
+      // She said bye: the call wraps up on its own.
+      setNodeId(null);
+      later(() => {
+        if (callToken.current !== token) return;
+        callToken.current += 1;
+        playDuoSound('hangup');
+        setBusy(false);
+        setPhase('recap');
+        unlockLearners(true);
+      }, 1100);
+    }
+  };
+
+  // "Can you say that again, slower?": Lily repeats her last line at a slower pace.
+  const askRepeat = async () => {
+    if (phase !== 'call' || busy || !lastLilyLine.current) return;
+    const token = callToken.current;
+    const line = lastLilyLine.current;
+    playDuoSound('pop');
+    setBusy(true);
+    pushLine({ who: 'me', text: script.repeat.say });
+    setMeSpeaking(true);
+    await sleep(800);
+    if (callToken.current !== token) return;
+    setMeSpeaking(false);
+    await sleep(300);
+    if (callToken.current !== token) return;
+    // "Okay. Slower." + her last line, with both translations joined
+    const ack = splitSub(script.repeat.reply);
+    const last = splitSub(line);
+    const text = `${ack.main} ${last.main}${ack.sub && last.sub ? ` (${ack.sub} ${last.sub})` : ''}`;
+    await partnerSays(text, null, token, { slow: true });
     if (callToken.current === token) setBusy(false);
   };
 
-  const onTopicChip = (t) => {
-    if (busy) return;
-    topicCursor.current += 1;
-    userSays(t.userSay, t);
-  };
-
   const onSpeakPress = () => {
-    if (phase !== 'call' || busy || listening) return;
+    if (phase !== 'call' || busy || listening || !node) return;
     playDuoSound('pop');
-    const scripted = nextTopic();
+    const options = node.options;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     const finishWith = (heard) => {
       setListening(false);
-      userSays(heard || scripted.userSay, scripted);
+      // Nothing heard (no mic, or silence): speak the first suggestion for them.
+      userSays(heard || options[0].say, heard ? closestOption(heard, options) : options[0]);
     };
     if (SpeechRec) {
       try {
@@ -2350,9 +2704,9 @@ export default function App() {
   const onTypedSubmit = (e) => {
     e.preventDefault();
     const text = input.trim();
-    if (!text) return;
+    if (!text || !node || busy) return;
     setInput('');
-    userSays(text);
+    userSays(text, closestOption(text, node.options));
   };
 
   const previewVoice = (v) => {
@@ -2416,15 +2770,19 @@ export default function App() {
   // ---- design tool: jump to any screen (dev only; stripped from builds) ----------
   if (import.meta.env.DEV) {
     const sampleCall = () => {
-      const topic = course.lilyTopics[0];
+      const first = script.nodes[script.start];
+      const pick = first.options[0];
       const lines = [
-        { who: 'them', text: course.lilyGreeting },
-        { who: 'me', text: topic.userSay },
-        { who: 'them', text: topic.reply, tip: topic.tip },
+        { who: 'them', text: first.line },
+        { who: 'me', text: pick.say },
+        { who: 'them', text: pick.reply, tip: pick.tip },
+        { who: 'them', text: script.nodes[pick.next].line },
       ];
       setTranscript(lines.map((l, i) => ({ id: i, ...l })));
+      setNodeId(pick.next);
+      setLearned([pick.tip]);
       setSeconds(94);
-      setStats({ turns: 2, phrases: 1 });
+      setStats({ turns: 1, phrases: 1 });
     };
     const flow = (m, p, extra) => () => { setMode(m); setPhase(p); extra?.(); };
     const screens = {
@@ -3261,7 +3619,8 @@ export default function App() {
 
   /* ---- In-call ------------------------------------------------------------------ */
   const CallScreen = () => {
-    const chipList = course.lilyTopics;
+    const options = node ? node.options : [];
+    const canReply = !busy && !listening && Boolean(node);
     return (
       <div className="absolute inset-0 z-30 flex flex-col fade-in" style={{ background: '#E6DEFF' }}>
         {/* Lily stage */}
@@ -3294,10 +3653,27 @@ export default function App() {
               </div>
             </div>
           </div>
+          <button
+            onClick={() => {
+              playDuoSound('pop');
+              setShowTranslation((on) => !on);
+            }}
+            aria-pressed={showTranslation}
+            aria-label="Show English translations"
+            className="inline-flex items-center gap-1.5 rounded-full pl-2.5 pr-3 py-1.5 border-2 text-[12px] font-black uppercase tracking-wide transition-colors duration-200"
+            style={
+              showTranslation
+                ? { background: C.macaw, borderColor: C.macawDark, color: '#fff' }
+                : { background: '#fff', borderColor: 'rgba(0,0,0,.06)', color: C.wolf }
+            }
+          >
+            <Languages className="w-4 h-4" strokeWidth={2.5} />
+            English
+          </button>
         </div>
 
         {/* Bottom panel */}
-        <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
+        <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4 h-[452px] flex flex-col" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
           {/* Self view: small, bottom-right corner, just above the panel */}
           <div
             className="absolute rounded-2xl overflow-hidden border-white shadow-lg"
@@ -3321,11 +3697,13 @@ export default function App() {
           {/* Transcript */}
           <div
             ref={transcriptRef}
-            className="h-[150px] overflow-y-auto no-scrollbar space-y-2 pr-0.5"
+            className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-2 pr-0.5"
           >
             {transcript.map((line) => {
               const me = line.who === 'me';
-              const { main, sub } = splitSub(line.text);
+              const { main, sub: fullSub } = splitSub(line.text);
+              // Lily's English is optional; the learner's romanization always shows.
+              const sub = me || showTranslation ? fullSub : null;
               return (
                 <div key={line.id} className={`rise-in flex flex-col ${me ? 'items-end' : 'items-start'}`}>
                   <div
@@ -3336,6 +3714,11 @@ export default function App() {
                         : { background: C.polar, borderColor: C.swan, color: C.eel, borderBottomLeftRadius: 6 }
                     }
                   >
+                    {line.slow && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wide mr-1.5 align-[1px]" style={{ color: C.beetleDark }}>
+                        <Turtle className="w-3.5 h-3.5" strokeWidth={2.5} /> Slower
+                      </span>
+                    )}
                     {main}
                     {sub && (
                       <div className="text-[12px] font-bold mt-0.5" style={{ color: me ? C.macaw : C.wolf }}>
@@ -3367,30 +3750,57 @@ export default function App() {
             )}
           </div>
 
-          {/* Suggestions */}
-          <div className="flex gap-2 overflow-x-auto no-scrollbar mt-3 -mx-4 px-4 pb-1">
-            {chipList.map((t) => (
+          {/* Replies: Lily's question decides what's on offer, and each choice
+              changes where the chat goes. They stay visible (dimmed) on Lily's
+              turn so the panel never jumps. */}
+          <div className="mt-3 shrink-0">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
+                {node ? 'Reply with' : phase === 'call' && transcript.length ? 'Call ending' : 'Lily is joining'}
+              </span>
               <button
-                key={t.label}
-                disabled={busy}
-                onClick={() => onTopicChip(t)}
-                className="shrink-0 px-3 py-2 rounded-xl border-2 text-[13px] font-extrabold transition"
-                style={{
-                  borderColor: C.swan,
-                  boxShadow: `0 3px 0 ${C.swan}`,
-                  color: busy ? C.hare : C.eel,
-                  background: '#fff'
-                }}
+                onClick={askRepeat}
+                disabled={!canReply}
+                className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wide px-2 py-1 -my-1 rounded-lg transition-opacity duration-200"
+                style={{ color: C.beetleDark, opacity: canReply ? 1 : 0.4 }}
               >
-                {t.label}
+                <Turtle className="w-4 h-4" strokeWidth={2.5} /> Say it slower
               </button>
-            ))}
+            </div>
+            <div key={nodeId || 'none'} className="space-y-1.5 min-h-[164px]">
+              {options.map((o, i) => {
+                const { main, sub } = splitSub(o.say);
+                return (
+                  <button
+                    key={o.label}
+                    disabled={!canReply}
+                    onClick={() => userSays(o.say, o)}
+                    className="reply-option rise-in w-full text-left px-3 py-[7px] rounded-xl border-2"
+                    style={{
+                      borderColor: C.swan,
+                      boxShadow: `0 3px 0 ${C.swan}`,
+                      background: '#fff',
+                      opacity: canReply ? 1 : 0.5,
+                      animationDelay: `${i * 0.05}s`
+                    }}
+                  >
+                    <div className="text-[14px] font-extrabold leading-snug truncate" style={{ color: C.eel }}>
+                      {main}
+                    </div>
+                    <div className="text-[11px] font-bold leading-snug truncate" style={{ color: C.wolf }}>
+                      {sub ? `${sub} · ` : ''}
+                      {o.label}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Controls: one primary action (talk), one mode switch, one exit.
               Speak is push-to-talk, so there's no separate mute. Typing swaps in
               for the Speak button rather than stacking a second input above it. */}
-          <div className="flex items-start gap-3 mt-4">
+          <div className="flex items-start gap-3 mt-3 shrink-0">
             <div className="flex flex-col items-center gap-1 shrink-0">
               <button
                 className="duo-btn duo-white w-[52px] h-[52px] flex items-center justify-center"
@@ -3422,8 +3832,8 @@ export default function App() {
                 />
                 <button
                   type="submit"
-                  className={`duo-btn w-[52px] h-[52px] flex items-center justify-center shrink-0 ${input.trim() && !busy ? 'duo-green' : 'duo-disabled'}`}
-                  disabled={!input.trim() || busy}
+                  className={`duo-btn w-[52px] h-[52px] flex items-center justify-center shrink-0 ${input.trim() && canReply ? 'duo-green' : 'duo-disabled'}`}
+                  disabled={!input.trim() || !canReply}
                   aria-label="Send"
                 >
                   <Send className="w-5 h-5" strokeWidth={2.5} />
@@ -3431,8 +3841,8 @@ export default function App() {
               </form>
             ) : (
               <button
-                className={`duo-btn flex-1 min-w-0 h-[52px] text-[15px] flex items-center justify-center gap-2 ${busy || listening ? 'duo-disabled' : 'duo-green'}`}
-                disabled={busy || listening}
+                className={`duo-btn flex-1 min-w-0 h-[52px] text-[15px] flex items-center justify-center gap-2 ${canReply ? 'duo-green' : 'duo-disabled'}`}
+                disabled={!canReply}
                 onClick={onSpeakPress}
               >
                 <Mic className="w-5 h-5" strokeWidth={3} />
@@ -3463,16 +3873,16 @@ export default function App() {
     ];
     return (
       <div className="absolute inset-0 z-30 bg-white flex flex-col items-center px-6 fade-in">
-        <div className="mt-[110px] relative">
-          <div className="w-36 h-36 rounded-[32px] overflow-hidden border-4 pop-in" style={{ borderColor: C.beetle, background: '#E6DEFF' }}>
+        <div className={`${learned.length ? 'mt-[84px]' : 'mt-[110px]'} relative`}>
+          <div className={`${learned.length ? 'w-28 h-28' : 'w-36 h-36'} rounded-[32px] overflow-hidden border-4 pop-in`} style={{ borderColor: C.beetle, background: '#E6DEFF' }}>
             <LilyAvatarSVG isCardIcon />
           </div>
         </div>
-        <h2 className="text-[28px] font-black mt-6 text-center" style={{ color: C.bee, textShadow: `0 2px 0 ${C.beeDark}33` }}>
+        <h2 className={`text-[28px] font-black ${learned.length ? 'mt-5' : 'mt-6'} text-center`} style={{ color: C.bee, textShadow: `0 2px 0 ${C.beeDark}33` }}>
           {stats.turns >= 3 ? 'Great conversation!' : 'Nice start!'}
         </h2>
 
-        <div className="grid grid-cols-3 gap-2.5 w-full mt-7">
+        <div className={`grid grid-cols-3 gap-2.5 w-full ${learned.length ? 'mt-5' : 'mt-7'}`}>
           {tiles.map(({ label, value, color, icon: Icon }, i) => (
             <div key={label} className="rounded-2xl overflow-hidden border-2 pop-in" style={{ borderColor: color, background: color, animationDelay: `${0.1 + i * 0.1}s` }}>
               <div className="text-[11px] font-black uppercase tracking-wider text-white text-center py-1">{label}</div>
@@ -3485,6 +3895,21 @@ export default function App() {
             </div>
           ))}
         </div>
+
+        {learned.length > 0 && (
+          <div className="w-full mt-6 pop-in" style={{ animationDelay: '.4s' }}>
+            <div className="text-[13px] font-black uppercase tracking-wider mb-2" style={{ color: C.hare }}>
+              Phrases to keep
+            </div>
+            <div className="space-y-2">
+              {learned.slice(-3).map((tip) => (
+                <div key={tip} className="flex items-start gap-2 rounded-xl px-3 py-2 text-[13px] font-extrabold leading-snug" style={{ background: '#FFF4CC', color: '#A37A00' }}>
+                  <Sparkles className="w-4 h-4 shrink-0 mt-[1px]" /> {tip}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <button className="duo-btn duo-green absolute bottom-12 left-6 right-6 py-3.5 text-[15px]" onClick={closeRecap}>
           Continue
