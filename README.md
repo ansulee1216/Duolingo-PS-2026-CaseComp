@@ -22,6 +22,12 @@ For automatic server restarts while editing, use the following command. Run `npm
 npm.cmd run dev
 ```
 
+## Design tool (local only)
+
+`npm.cmd run design` starts the Vite dev server with an in-page design editor at [http://localhost:5173](http://localhost:5173). It also starts the Duos server on port 3001 behind it, so **Duos** works there too.
+
+Press **Option+D** (Alt+D) or click **Design** in the corner, then **Pick** (or press P) and click any element, including inside Duos. You can edit Tailwind classes, `style={{…}}` values, text, `public/*.css` rules, and the `C` color tokens. Edits preview live. **Save** (⌘S) writes the source file and hot-reloads. **History → Undo last save** reverts a save. Review with `git diff` before committing. None of this is included in `npm run build`.
+
 ## Open the same URL on two devices
 
 Use an HTTPS tunnel for a practical rehearsal. Install Cloudflare's tunnel program in another PowerShell window.

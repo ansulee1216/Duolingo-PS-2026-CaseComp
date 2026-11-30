@@ -1,4 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-export default defineConfig({ plugins: [react(), viteSingleFile()], build: { assetsInlineLimit: 100000000 } });
+import designTool, { dsrcBabelPlugin } from './design-tool/plugin.js';
+
+export default defineConfig(({ command }) => ({
+  plugins: [
+    react(command === 'serve' ? { babel: { plugins: [dsrcBabelPlugin] } } : {}),
+    command === 'build' && viteSingleFile(),
+    designTool(),
+  ],
+  build: { assetsInlineLimit: 100000000 },
+}));

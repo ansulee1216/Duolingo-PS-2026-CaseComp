@@ -5,7 +5,8 @@
   "scripts": {
     "build": "npm --prefix connect run build",
     "start": "npm run build && node server.js",
-    "dev": "npm run build && node --watch server.js"
+    "dev": "npm run build && node --watch server.js",
+    "design": "npm --prefix connect run design"
   },
   "engines": {
     "node": ">=22"
