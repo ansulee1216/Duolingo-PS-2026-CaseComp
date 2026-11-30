@@ -30,7 +30,7 @@ function show(screen) {
   if (embedded) {
     document.querySelector('main').scrollTop = 0;
     $('connect-back').hidden = screen === 'call';
-    document.getElementById(screen).querySelector('h1, h2').focus();
+    document.getElementById(screen).querySelector('h1, h2').focus({ preventScroll: true });
   }
 }
 function error(message = '') {

@@ -315,7 +315,9 @@ export default function designTool() {
       });
     },
     transformIndexHtml() {
-      return [{ tag: 'script', attrs: { type: 'module', src: '/design-tool/overlay.js' }, injectTo: 'body' }];
+      // Screen thumbnails load the app with ?design-preview; those get the silent preview script instead of the overlay.
+      const entry = `import(new URLSearchParams(location.search).has('design-preview') ? '/design-tool/preview.js' : '/design-tool/overlay.js');`;
+      return [{ tag: 'script', attrs: { type: 'module' }, children: entry, injectTo: 'body' }];
     },
   };
 }
