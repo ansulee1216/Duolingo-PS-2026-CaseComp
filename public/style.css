@@ -96,8 +96,21 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 .character:disabled { cursor: default; }
 .character:disabled[aria-pressed=false] { opacity: .5; }
 .characters img { width: 100%; height: 150px; display: block; object-fit: contain; object-position: bottom; }
-.lily img { background: #E6DEFF; }
-.zari img { background: #FFE0EF; }
+.lily img { background: #EBE2FF; }
+.zari img { background: #FFE6F3; }
+
+/* Lobby: stacked and zigzagged so Lily (top-left) and Zari (bottom-right) look at each other */
+.characters.picker { grid-template-columns: 1fr; }
+.picker .character { display: grid; grid-template-columns: 156px 1fr; align-items: center; }
+.picker .zari { grid-template-columns: 1fr 156px; }
+.picker .zari img { order: 2; }
+.characters.picker img { width: 156px; height: 156px; }
+.picker .character-info { padding: 0 20px; }
+.picker .character-info strong { font-size: 20px; }
+.picker .character-info small { display: block; margin-top: 2px; font-size: 15px; }
+
+/* In a call, mirror whoever would face away so the two always face each other */
+#self.zari img, #partner.lily img { transform: scaleX(-1); }
 .character-info { display: block; padding: 10px 12px 12px; }
 .character-info strong { display: block; font-size: 17px; font-weight: 900; color: var(--eel); }
 
@@ -149,8 +162,8 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
 
 /* Recap — mirrors the Lily recap in the Duo Talk app */
 .recap-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 12px; }
-.recap-avatar { width: 112px; height: 124px; border-radius: 28px; overflow: hidden; border: 4px solid var(--feather); background: #E6DEFF; }
-.recap-avatar.zari { background: #FFE0EF; }
+.recap-avatar { width: 112px; height: 124px; border-radius: 28px; overflow: hidden; border: 4px solid var(--feather); background: #EBE2FF; }
+.recap-avatar.zari { background: #FFE6F3; }
 .recap-avatar img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; display: block; }
 .recap-hero h2 { margin-top: 16px; font-size: 28px; color: var(--bee); }
 .recap-hero p { margin-top: 4px; font-size: 15px; color: var(--wolf); }
@@ -174,6 +187,9 @@ small { color: var(--wolf); font-size: 13px; line-height: 1.4; }
   .characters img { height: 110px; }
   .call-characters img { height: 76px; }
   .recap-avatar { width: 88px; height: 96px; }
+  .characters.picker img { width: 112px; height: 112px; }
+  .picker .character { grid-template-columns: 112px 1fr; }
+  .picker .zari { grid-template-columns: 1fr 112px; }
 }
 @media (prefers-reduced-motion: reduce) {
   section, #hints:not([hidden]), .reaction, .error { animation-name: fade; }

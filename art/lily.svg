@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 18 316 316" width="800" height="800">
+  <!-- Lily, facing right, side-eyeing down-right (toward Zari's card below).
+       Source for public/lily.png — re-render at 800×800 after editing. -->
+  <defs>
+    <clipPath id="eye-l"><ellipse cx="214" cy="196" rx="23" ry="19"/></clipPath>
+    <clipPath id="eye-r"><ellipse cx="272" cy="196" rx="23" ry="19"/></clipPath>
+  </defs>
+
+  <!-- Turtleneck -->
+  <path d="M120 420 V352 Q120 316 160 312 H186 V262 H244 V312 H268 Q308 316 308 352 V420 Z" fill="#564080"/>
+
+  <!-- Hair (back + dome) -->
+  <path d="M72 304 L96 124 C104 58 146 26 200 26 C258 26 296 58 306 122 L308 136 L176 136 L176 304 Z" fill="#9C72F7"/>
+
+  <!-- Ear, face -->
+  <circle cx="308" cy="198" r="19" fill="#F5C8BA"/>
+  <path d="M176 136 H308 V238 Q308 280 266 280 H176 Z" fill="#F5C8BA"/>
+
+  <!-- Eyes: whites, pupils glancing down-right, heavy lids -->
+  <g clip-path="url(#eye-l)">
+    <rect x="186" y="172" width="60" height="50" fill="#fff"/>
+    <circle cx="225" cy="206" r="9" fill="#3C3C3C"/>
+    <rect x="186" y="172" width="60" height="20" fill="#9C72F7"/>
+    <rect x="186" y="190" width="60" height="5" fill="#3C3C3C"/>
+  </g>
+  <g clip-path="url(#eye-r)">
+    <rect x="244" y="172" width="60" height="50" fill="#fff"/>
+    <circle cx="283" cy="206" r="9" fill="#3C3C3C"/>
+    <rect x="244" y="172" width="60" height="20" fill="#9C72F7"/>
+    <rect x="244" y="190" width="60" height="5" fill="#3C3C3C"/>
+  </g>
+
+  <!-- Nose -->
+  <path d="M238 214 Q250 212 254 226 Q256 238 244 238 Q232 238 233 226 Q234 216 238 214 Z" fill="#DF998A"/>
+
+  <!-- Unimpressed mouth -->
+  <path d="M240 258 Q251 251 262 258" fill="none" stroke="#3C3C3C" stroke-width="5" stroke-linecap="round"/>
+</svg>
