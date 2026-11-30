@@ -1,103 +1,10 @@
-@font-face {
-  font-family: Nunito;
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/nunito-latin-700-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: Nunito;
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-  src: url("/nunito-latin-900-normal.woff2") format("woff2");
-}
-
-.connect-chat {
-  color-scheme: light;
-  background: white;
-  color: #3c3c3c;
-  font-family: Nunito, "DM Sans", system-ui, sans-serif;
-  --text-dim: #626262;
-  --line: #e5e5e5;
-  --green: #58cc02;
-}
+/* Embedded inside the Duo Talk phone frame (?connect). The base theme lives in style.css. */
 .connect-chat body {
   height: 100dvh;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: white;
-}
-.connect-chat .masthead {
-  flex: none;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  min-height: 58px;
-  padding: 10px 14px;
-  background: white;
-  border-color: var(--line);
-}
-.connect-chat .brand { font-size: 17px; letter-spacing: -.025em; }
-.connect-chat .brand .mark, .connect-chat .prototype { display: none; }
-.connect-chat #connect-back {
-  position: absolute;
-  left: 10px;
-  padding: 6px;
-  border: 0;
-  min-height: 44px;
-  background: white;
-  color: #1379a8;
-  font-size: 15px;
-  font-weight: 900;
 }
 .connect-chat main {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
   max-width: none;
-  margin: 0;
-  padding: 20px 16px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.connect-chat h1 { font-size: clamp(30px, 9vw, 38px); letter-spacing: -.045em; }
-.connect-chat h1 em { color: #7042b4; }
-.connect-chat h2 { letter-spacing: -.035em; }
-.connect-chat .tag { color: #347c00; letter-spacing: .07em; }
-.connect-chat .hero .tag { background: #effbdc; border: 0; }
-.connect-chat .character, .connect-chat .avatar, .connect-chat .panel {
-  border: 2px solid var(--line);
-  border-radius: 16px;
-  background: white;
-}
-.connect-chat .lily img { background: #e6deff; }
-.connect-chat .zari img { background: #ffe0ef; }
-.connect-chat .character-info { background: white; }
-.connect-chat .character[aria-pressed=true] { border-color: var(--green); }
-.connect-chat .character-info strong { font-size: 17px; }
-.connect-chat .primary, .connect-chat .secondary, .connect-chat .danger {
-  border-width: 2px;
-  border-bottom-width: 4px;
-  text-transform: uppercase;
-  letter-spacing: .035em;
-  font-size: 13px;
-  box-shadow: none;
-}
-.connect-chat .primary { background: #58cc02; border-color: #50a600; color: #173500; }
-.connect-chat .secondary { background: white; border-color: var(--line); color: #1379a8; }
-.connect-chat .danger { background: #d83737; border-color: #b32626; color: white; }
-.connect-chat button:focus-visible { outline: 3px solid #1379a8; outline-offset: 2px; }
-.connect-chat .note, .connect-chat .panel small { font-weight: 700; }
-.connect-chat #timer { background: #effbdc; color: #347c00; border-color: #d7edba; }
-.connect-chat .reaction { background: #effbdc; color: #347c00; }
-.connect-chat .error { color: #8e2424; background: #ffe5e5; }
-.connect-chat .call-controls {
-  max-width: none;
-  border-radius: 0;
-  background: white;
-  box-shadow: none;
-}
-.connect-chat #call:not([hidden]) ~ #error { margin-bottom: 80px; }

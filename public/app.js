@@ -52,14 +52,17 @@ function end(s, reason, reward = false, notify = true) {
   if (!active(s)) return;
   release(s);
   if (notify && s.id) request('/leave', { id: s.id, reason }).catch(() => {});
-  $('xp').textContent = reward ? '+15 XP · CONVERSATION PRACTICE' : 'READY WHEN YOU ARE';
+  $('xp').hidden = !reward;
+  $('recap-avatar').className = 'recap-avatar ' + character.toLowerCase();
+  $('recap-avatar').querySelector('img').src = '/' + character.toLowerCase() + '.png';
   $('recap-message').textContent = {
-    time: 'Three minutes of showing up. Nice work!',
-    left: 'The call has ended. Try another conversation.',
-    dropped: 'Connection lost. Your microphone has been released.',
-    failed: 'We couldn’t connect this call. Try again.',
+    time: 'You finished a 3-minute call in Mandarin.',
+    left: 'You left the call.',
+    dropped: 'The connection dropped. Your mic is off.',
+    failed: 'The call couldn’t connect.',
   }[reason] ?? 'Your partner left the call.';
   $('recap').querySelector('h2').textContent = reward ? 'Chat complete!' : 'Call ended';
+  $('recap').classList.toggle('ended', !reward);
   show('recap');
 }
 function fail(s, message) {
@@ -135,7 +138,7 @@ async function prepare(s) {
 async function match(s, event) {
   show('call');
   $('timer').textContent = '3:00';
-  $('connection').textContent = 'Connecting your character voices…';
+  $('connection').textContent = 'Connecting…';
   $('role').textContent = event.role === 0
     ? 'You want to hang out on Saturday, but you have to be home by 8 p.m.'
     : 'You know a good night market, but you can only meet after 7 p.m.';
@@ -146,8 +149,8 @@ async function match(s, event) {
   $('hear').hidden = true;
   $('mute').textContent = 'Mute mic';
   $('mute').setAttribute('aria-pressed', 'false');
-  avatar('self', character, 'You · voice filtered');
-  avatar('partner', event.partner, 'Your partner');
+  avatar('self', character, 'You');
+  avatar('partner', event.partner, 'Partner');
   s.pc = new RTCPeerConnection({ iceServers: event.iceServers });
   s.candidates = [];
   s.processed.getTracks().forEach(track => s.pc.addTrack(track, s.processed));
@@ -168,11 +171,11 @@ async function match(s, event) {
     if (!active(s)) return;
     if (s.pc.connectionState === 'connected') {
       clearTimeout(s.disconnectTimeout);
-      $('connection').textContent = 'Connected · both voices filtered';
+      $('connection').textContent = `Connected. Your partner hears ${character}’s voice.`;
       ready(s);
     }
     if (s.pc.connectionState === 'disconnected') {
-      $('connection').textContent = 'Connection interrupted…';
+      $('connection').textContent = 'Reconnecting…';
       s.processed.getTracks().forEach(track => { track.enabled = false; });
       clearTimeout(s.disconnectTimeout);
       s.disconnectTimeout = setTimeout(() => fail(s, 'The call connection dropped. Please find a partner again.'), 6000);
@@ -204,7 +207,7 @@ async function playPartner(s) {
   } catch {
     if (active(s)) {
       $('hear').hidden = false;
-      $('connection').textContent = 'Tap Hear your partner to enable call audio.';
+      $('connection').textContent = 'Tap “Hear your partner” to turn on call audio.';
     }
   }
 }
@@ -235,7 +238,7 @@ async function event(s, item, offset) {
     tick();
     s.clock = setInterval(tick, 200);
   }
-  if (item.type === 'repeat') $('reaction').textContent = '↺ Your partner asks — could you say that again?';
+  if (item.type === 'repeat') $('reaction').textContent = 'Your partner asked you to say that again.';
   if (item.type === 'end') end(s, item.reason, item.reward, false);
 }
 async function poll(s) {
@@ -255,7 +258,7 @@ async function find() {
   error();
   show('lobby');
   $('find').disabled = true;
-  $('find').textContent = 'Preparing your voice…';
+  $('find').textContent = 'Starting your mic…';
   document.querySelectorAll('[data-character]').forEach(button => { button.disabled = true; });
   const s = { stopped: false, muted: false };
   session = s;
@@ -266,7 +269,7 @@ async function find() {
     s.id = result.id;
     if (!active(s)) { request('/leave', { id: s.id }).catch(() => {}); return; }
     $('queue').textContent = 'Waiting for a partner…';
-    $('find').textContent = 'Finding your conversation partner…';
+    $('find').hidden = true;
     $('cancel').hidden = false;
     poll(s);
   } catch (cause) {
@@ -283,7 +286,8 @@ async function find() {
 }
 function resetLobby() {
   $('find').disabled = false;
-  $('find').innerHTML = 'Find a partner <span aria-hidden="true">→</span>';
+  $('find').hidden = false;
+  $('find').textContent = 'Find a partner';
   $('cancel').hidden = true;
   $('queue').textContent = '';
   document.querySelectorAll('[data-character]').forEach(button => { button.disabled = false; });
@@ -320,11 +324,11 @@ $('repeat').onclick = async () => {
   const s = session;
   try {
     await request('/repeat', { id: s.id });
-    if (active(s)) $('reaction').textContent = '↺ Request sent. Give your partner a moment.';
+    if (active(s)) $('reaction').textContent = 'You asked your partner to repeat that.';
   } catch { fail(s, 'The request could not be sent. Please reconnect.'); }
 };
 function saveLabel() {
-  $('save').textContent = saved ? '✓ Saved on this device' : 'Save phrase';
+  $('save').textContent = saved ? 'Saved' : 'Save phrase';
   $('save').setAttribute('aria-pressed', String(saved));
 }
 $('save').onclick = () => {
