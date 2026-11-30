@@ -1,5 +1,26 @@
 const $ = id => document.getElementById(id);
-let character = 'Lily';
+// Call identity handed over by Duo Talk (?avatar=0-2&voice=real|bright|warm|deep).
+// Defaults match Duo Talk's own defaults, so the standalone page behaves the same.
+const params = new URLSearchParams(location.search);
+let preset = /^[0-2]$/.test(params.get('avatar') ?? '') ? params.get('avatar') : '2';
+const VOICES = {
+  real: { ratio: 1, label: 'Your real voice', hears: 'your real voice' },
+  bright: { ratio: 1.25, label: 'Bright synthetic voice', hears: 'your bright synthetic voice' },
+  warm: { ratio: 1.1, label: 'Warm synthetic voice', hears: 'your warm synthetic voice' },
+  deep: { ratio: .78, label: 'Deep synthetic voice', hears: 'your deep synthetic voice' },
+};
+let ownVoice = VOICES[params.get('voice')] ?? VOICES.warm;
+let own = 'avatar:' + preset;
+const isOwn = c => c.startsWith('avatar:');
+const art = c => isOwn(c) ? `/avatar-${c.slice(7)}.svg` : `/${c.toLowerCase()}.png`;
+const kind = c => isOwn(c) ? 'own' : c.toLowerCase();
+const ratio = c => isOwn(c) ? ownVoice.ratio : c === 'Lily' ? .82 : 1.22;
+const hears = () => `Connected. Your partner hears ${isOwn(character) ? ownVoice.hears : character + '’s voice'}.`;
+let character = own;
+try {
+  const last = localStorage.getItem('duos-character');
+  if (last === 'Lily' || last === 'Zari') character = last;
+} catch {}
 let session;
 let saved = false;
 try { saved = localStorage.getItem('character-chat-phrase') === 'saved'; } catch {}
@@ -27,9 +48,10 @@ async function request(path, data, signal) {
   return response.json();
 }
 function active(s) { return session === s && !s.stopped; }
-function avatar(id, name, label) {
-  $(id).className = 'avatar ' + name.toLowerCase();
-  $(id).innerHTML = `<img src="/${name.toLowerCase()}.png" alt=""><span class="character-info"><span><strong>${name}</strong><small>${label}</small></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
+function avatar(id, who, label) {
+  const name = isOwn(who) ? (id === 'self' ? 'Your avatar' : 'Learner') : who;
+  $(id).className = 'avatar ' + kind(who);
+  $(id).innerHTML = `<img src="${art(who)}" alt=""><span class="character-info"><span><strong>${name}</strong><small>${label}</small></span><span class="wave" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
 }
 function release(s) {
   s.stopped = true;
@@ -52,14 +74,17 @@ function end(s, reason, reward = false, notify = true) {
   if (!active(s)) return;
   release(s);
   if (notify && s.id) request('/leave', { id: s.id, reason }).catch(() => {});
-  $('xp').textContent = reward ? '+15 XP · CONVERSATION PRACTICE' : 'READY WHEN YOU ARE';
+  $('xp').hidden = !reward;
+  $('recap-avatar').className = 'recap-avatar ' + kind(character);
+  $('recap-avatar').querySelector('img').src = art(character);
   $('recap-message').textContent = {
-    time: 'Three minutes of showing up. Nice work!',
-    left: 'The call has ended. Try another conversation.',
-    dropped: 'Connection lost. Your microphone has been released.',
-    failed: 'We couldn’t connect this call. Try again.',
+    time: 'You finished a 3-minute call in Mandarin.',
+    left: 'You left the call.',
+    dropped: 'The connection dropped. Your mic is off.',
+    failed: 'The call couldn’t connect.',
   }[reason] ?? 'Your partner left the call.';
   $('recap').querySelector('h2').textContent = reward ? 'Chat complete!' : 'Call ended';
+  $('recap').classList.toggle('ended', !reward);
   show('recap');
 }
 function fail(s, message) {
@@ -98,7 +123,7 @@ async function prepare(s) {
   const source = s.context.createMediaStreamSource(s.raw);
   const filter = new AudioWorkletNode(s.context, 'character-voice', {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
-    processorOptions: { ratio: character === 'Lily' ? .82 : 1.22 },
+    processorOptions: { ratio: ratio(character) },
   });
   filter.onprocessorerror = () => fail(s, 'Voice filter failed. The microphone is muted and the call has ended.');
   const eq = s.context.createBiquadFilter();
@@ -135,7 +160,7 @@ async function prepare(s) {
 async function match(s, event) {
   show('call');
   $('timer').textContent = '3:00';
-  $('connection').textContent = 'Connecting your character voices…';
+  $('connection').textContent = 'Connecting…';
   $('role').textContent = event.role === 0
     ? 'You want to hang out on Saturday, but you have to be home by 8 p.m.'
     : 'You know a good night market, but you can only meet after 7 p.m.';
@@ -146,8 +171,8 @@ async function match(s, event) {
   $('hear').hidden = true;
   $('mute').textContent = 'Mute mic';
   $('mute').setAttribute('aria-pressed', 'false');
-  avatar('self', character, 'You · voice filtered');
-  avatar('partner', event.partner, 'Your partner');
+  avatar('self', character, 'You');
+  avatar('partner', event.partner, 'Partner');
   s.pc = new RTCPeerConnection({ iceServers: event.iceServers });
   s.candidates = [];
   s.processed.getTracks().forEach(track => s.pc.addTrack(track, s.processed));
@@ -168,11 +193,11 @@ async function match(s, event) {
     if (!active(s)) return;
     if (s.pc.connectionState === 'connected') {
       clearTimeout(s.disconnectTimeout);
-      $('connection').textContent = 'Connected · both voices filtered';
+      $('connection').textContent = hears();
       ready(s);
     }
     if (s.pc.connectionState === 'disconnected') {
-      $('connection').textContent = 'Connection interrupted…';
+      $('connection').textContent = 'Reconnecting…';
       s.processed.getTracks().forEach(track => { track.enabled = false; });
       clearTimeout(s.disconnectTimeout);
       s.disconnectTimeout = setTimeout(() => fail(s, 'The call connection dropped. Please find a partner again.'), 6000);
@@ -204,7 +229,7 @@ async function playPartner(s) {
   } catch {
     if (active(s)) {
       $('hear').hidden = false;
-      $('connection').textContent = 'Tap Hear your partner to enable call audio.';
+      $('connection').textContent = 'Tap “Hear your partner” to turn on call audio.';
     }
   }
 }
@@ -235,7 +260,7 @@ async function event(s, item, offset) {
     tick();
     s.clock = setInterval(tick, 200);
   }
-  if (item.type === 'repeat') $('reaction').textContent = '↺ Your partner asks — could you say that again?';
+  if (item.type === 'repeat') $('reaction').textContent = 'Your partner asked you to say that again.';
   if (item.type === 'end') end(s, item.reason, item.reward, false);
 }
 async function poll(s) {
@@ -255,8 +280,8 @@ async function find() {
   error();
   show('lobby');
   $('find').disabled = true;
-  $('find').textContent = 'Preparing your voice…';
-  document.querySelectorAll('[data-character]').forEach(button => { button.disabled = true; });
+  $('find').textContent = 'Starting your mic…';
+  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = true; });
   const s = { stopped: false, muted: false };
   session = s;
   try {
@@ -266,7 +291,7 @@ async function find() {
     s.id = result.id;
     if (!active(s)) { request('/leave', { id: s.id }).catch(() => {}); return; }
     $('queue').textContent = 'Waiting for a partner…';
-    $('find').textContent = 'Finding your conversation partner…';
+    $('find').hidden = true;
     $('cancel').hidden = false;
     poll(s);
   } catch (cause) {
@@ -283,15 +308,28 @@ async function find() {
 }
 function resetLobby() {
   $('find').disabled = false;
-  $('find').innerHTML = 'Find a partner <span aria-hidden="true">→</span>';
+  $('find').hidden = false;
+  $('find').textContent = 'Find a partner';
   $('cancel').hidden = true;
   $('queue').textContent = '';
-  document.querySelectorAll('[data-character]').forEach(button => { button.disabled = false; });
+  document.querySelectorAll('[data-character], #own-edit').forEach(button => { button.disabled = false; });
 }
+function showIdentity() {
+  $('own-art').src = art(own);
+  document.documentElement.style.setProperty('--own-bg', ['#FDF0A6', '#D7FFB8', '#DDF4FF'][preset]);
+  $('own-voice').textContent = ownVoice.label;
+  document.querySelector('.character.own').dataset.character = own;
+}
+function pick(choice) {
+  character = choice;
+  document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.character === choice)));
+}
+showIdentity();
+pick(character);
 document.querySelectorAll('[data-character]').forEach(button => {
   button.onclick = () => {
-    character = button.dataset.character;
-    document.querySelectorAll('[data-character]').forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+    pick(button.dataset.character);
+    try { localStorage.setItem('duos-character', isOwn(character) ? 'avatar' : character); } catch {}
   };
 });
 $('find').onclick = find;
@@ -320,11 +358,11 @@ $('repeat').onclick = async () => {
   const s = session;
   try {
     await request('/repeat', { id: s.id });
-    if (active(s)) $('reaction').textContent = '↺ Request sent. Give your partner a moment.';
+    if (active(s)) $('reaction').textContent = 'You asked your partner to repeat that.';
   } catch { fail(s, 'The request could not be sent. Please reconnect.'); }
 };
 function saveLabel() {
-  $('save').textContent = saved ? '✓ Saved on this device' : 'Save phrase';
+  $('save').textContent = saved ? 'Saved' : 'Save phrase';
   $('save').setAttribute('aria-pressed', String(saved));
 }
 $('save').onclick = () => {
@@ -343,6 +381,24 @@ window.addEventListener('pagehide', leavePage);
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('connect');
 if (embedded) {
+  // Your avatar is edited in Duo Talk's call identity sheet; edits stream back while it's open.
+  $('own-edit').hidden = false;
+  $('own-edit').onclick = () => {
+    pick(own);
+    try { localStorage.setItem('duos-character', 'avatar'); } catch {}
+    window.parent.postMessage('character-chat:edit-identity', location.origin);
+  };
+  window.addEventListener('message', ({ origin, source, data }) => {
+    if (origin !== location.origin || source !== window.parent || data?.type !== 'character-chat:identity') return;
+    if (!/^[0-2]$/.test(String(data.avatar)) || !Object.hasOwn(VOICES, data.voice)) return;
+    if (session && active(session)) return; // never swap identity mid-search or mid-call
+    const wasOwn = isOwn(character);
+    preset = String(data.avatar);
+    ownVoice = VOICES[data.voice];
+    own = 'avatar:' + preset;
+    showIdentity();
+    if (wasOwn) pick(own);
+  });
   document.documentElement.classList.add('connect-chat');
   for (const heading of document.querySelectorAll('main h1, main h2')) heading.tabIndex = -1;
   $('connect-back').hidden = false;
@@ -350,4 +406,53 @@ if (embedded) {
     leavePage();
     window.parent.postMessage('character-chat:back', location.origin);
   });
+}
+
+// Design tool screen previews. Only active when the local design tool (npm run design) hosts this page.
+let designHost = false;
+try { designHost = embedded && Boolean(window.parent.__designTool); } catch {}
+if (designHost) {
+  const inCall = (hints = false) => {
+    show('call');
+    $('timer').textContent = '1:42';
+    $('connection').textContent = hears();
+    $('role').textContent = 'You want to hang out on Saturday, but you have to be home by 8 p.m.';
+    avatar('self', character, 'You');
+    avatar('partner', character === 'Lily' ? 'Zari' : 'Lily', 'Partner');
+    $('partner').classList.add('speaking');
+    $('repeat').disabled = false;
+    $('hints').hidden = !hints;
+    $('help').setAttribute('aria-expanded', String(hints));
+  };
+  const recap = (reason, reward) => {
+    session = { stopped: false };
+    end(session, reason, reward, false);
+  };
+  const screens = {
+    'Lobby': () => show('lobby'),
+    'Lobby · searching': () => {
+      show('lobby');
+      $('find').hidden = true;
+      $('queue').textContent = 'Waiting for a partner…';
+      $('cancel').hidden = false;
+    },
+    'Lobby · mic error': () => { show('lobby'); error('Microphone permission was denied. Allow microphone access in your browser’s site settings, then try again.'); },
+    'Call': () => inCall(),
+    'Call · help open': () => inCall(true),
+    'Recap · complete': () => recap('time', true),
+    'Recap · partner left': () => recap('partner', false),
+    'Recap · dropped': () => recap('dropped', false),
+  };
+  window.__designScreens = {
+    groups: { Duos: Object.keys(screens) },
+    go: (group, name) => {
+      if (session && active(session)) { release(session); if (session.id) request('/leave', { id: session.id }).catch(() => {}); }
+      session = undefined;
+      resetLobby();
+      error();
+      $('partner').classList.remove('speaking');
+      $('reaction').textContent = '';
+      screens[name]();
+    },
+  };
 }

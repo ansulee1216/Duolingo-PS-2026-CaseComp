@@ -58,6 +58,9 @@ const files = {
   '/voice.js': ['voice.js', 'text/javascript'],
   '/lily.png': ['lily.png', 'image/png'],
   '/zari.png': ['zari.png', 'image/png'],
+  '/avatar-0.svg': ['avatar-0.svg', 'image/svg+xml'],
+  '/avatar-1.svg': ['avatar-1.svg', 'image/svg+xml'],
+  '/avatar-2.svg': ['avatar-2.svg', 'image/svg+xml'],
 };
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);
 const send = (client, type, data = {}) => {
@@ -156,7 +159,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST') return json(res, {}, 404);
     const data = await body(req);
-    if (path === '/join' && ['Lily', 'Zari'].includes(data.character)) {
+    if (path === '/join' && /^(Lily|Zari|avatar:[0-2])$/.test(data.character)) {
       return json(res, { id: join(data.character).id });
     }
     const client = clients.get(data.id);

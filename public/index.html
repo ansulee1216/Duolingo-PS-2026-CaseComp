@@ -3,57 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#181426">
-  <title>Character Chat · Mandarin practice</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>Duos · Mandarin speaking practice</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/connect-chat.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <header class="masthead">
-    <button id="connect-back" type="button" aria-label="Back to Connect" hidden>‹ <span>Connect</span></button>
-    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> Character Chat</div>
-    <span class="prototype">CASE COMPETITION PROTOTYPE</span>
+    <button id="connect-back" type="button" aria-label="Back to Duo Talk" hidden>
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="brand">Duos</div>
   </header>
   <main>
     <section id="lobby">
-      <div class="hero">
-        <span class="tag"><span aria-hidden="true">✦</span> MANDARIN SPEAKING PRACTICE</span>
-        <h1>Small talk.<br><em>Big character.</em></h1>
-        <p>Pick a character and practice real Mandarin with a conversation partner.</p>
+      <div class="intro">
+        <h1>Choose who you’ll be</h1>
+        <p>A 3-minute voice call in Mandarin with another learner. Your partner sees and hears whoever you pick.</p>
       </div>
-      <div class="pick-label" id="pick-label">Choose your character</div>
-      <div class="characters" role="group" aria-labelledby="pick-label">
-        <button class="character lily" type="button" data-character="Lily" aria-pressed="true">
-          <span class="selection" aria-hidden="true"></span><img src="/lily.png" alt="">
-          <span class="character-info"><strong>Lily</strong><small>Low-key energy</small></span>
+      <div class="characters picker" role="group" aria-label="Who you’ll be">
+        <div class="own-row">
+          <button class="character own" type="button" data-character="avatar:2" aria-pressed="false">
+            <span class="own-art"><img id="own-art" src="/avatar-2.svg" alt=""></span>
+            <span class="character-info"><strong>Your avatar</strong><small id="own-voice">Warm synthetic voice</small></span>
+          </button>
+          <button class="own-edit" id="own-edit" type="button" aria-label="Edit your avatar and voice" hidden>Edit</button>
+        </div>
+        <button class="character lily" type="button" data-character="Lily" aria-pressed="false">
+          <img src="/lily.png" alt="">
+          <span class="character-info"><strong>Lily</strong><small>Low, dry voice</small></span>
         </button>
         <button class="character zari" type="button" data-character="Zari" aria-pressed="false">
-          <span class="selection" aria-hidden="true"></span><img src="/zari.png" alt="">
-          <span class="character-info"><strong>Zari</strong><small>All-in energy</small></span>
+          <img src="/zari.png" alt="">
+          <span class="character-info"><strong>Zari</strong><small>High, bright voice</small></span>
         </button>
       </div>
-      <button class="primary" id="find">Find a partner <span aria-hidden="true">→</span></button>
-      <button class="secondary" id="cancel" hidden>Cancel search</button>
-      <p id="queue" class="note" role="status"></p>
-      <p class="note">Voice only · Character voice filter · 3-minute chat</p>
+      <p id="queue" class="queue" role="status"></p>
+      <div class="actions">
+        <button class="primary" id="find">Find a partner</button>
+        <button class="secondary" id="cancel" hidden>Cancel</button>
+      </div>
     </section>
     <section id="call" hidden>
-      <div class="session-head"><div><span class="tag">MANDARIN SCENARIO</span><h2>Make weekend plans</h2></div><div id="timer" role="timer" aria-label="Time remaining">3:00</div></div>
-      <p id="connection" class="note" role="status"></p>
+      <div class="session-head"><h2>Make weekend plans</h2><div id="timer" role="timer" aria-label="Time remaining">3:00</div></div>
+      <p id="connection" class="status" role="status"></p>
       <button id="hear" class="secondary wide" hidden>Hear your partner</button>
       <div class="characters call-characters">
         <div class="avatar" id="self"></div>
         <div class="avatar" id="partner"></div>
       </div>
-      <article class="panel">
-        <span class="tag">YOUR PRIVATE ROLE</span>
+      <article class="panel role">
+        <h3>Your role</h3>
         <p id="role"></p>
-        <small>Agree on a time and place in Mandarin. Ask questions, react, and suggest alternatives.</small>
+        <small>Agree on a time and place in Mandarin. Your partner has a different role.</small>
       </article>
       <div class="tools">
         <button class="secondary" id="help" aria-expanded="false" aria-controls="hints">Help me say it</button>
-        <button class="secondary" id="repeat" disabled>Say it again</button>
+        <button class="secondary" id="repeat" disabled>Ask to repeat</button>
       </div>
       <div class="panel phrases" id="hints" hidden>
         <div><strong lang="zh-Hans">七点半可以吗？</strong><span>Qī diǎn bàn kěyǐ ma?</span><small>Does seven thirty work?</small></div>
@@ -67,21 +74,23 @@
       </div>
     </section>
     <section id="recap" hidden>
-      <div class="hero recap-hero">
-        <span class="tag" id="xp"></span>
+      <div class="recap-hero">
+        <div class="recap-avatar" id="recap-avatar"><img src="/lily.png" alt=""></div>
         <h2>Chat complete!</h2>
         <p id="recap-message" role="status"></p>
       </div>
-      <article class="panel phrases">
-        <span class="tag">A CASUAL PHRASE TO KEEP</span>
+      <div class="stat-tile" id="xp"><span>Total XP</span><strong>15</strong></div>
+      <article class="panel phrases keep">
+        <h3>Phrase to keep</h3>
         <div><strong lang="zh-Hans">行啊</strong><span>Xíng a</span><small>Sure!</small></div>
         <button id="save" class="secondary" aria-pressed="false">Save phrase</button>
       </article>
-      <button id="again" class="primary">Find another partner <span aria-hidden="true">→</span></button>
-      <button id="change" class="secondary wide">Change character</button>
+      <div class="actions">
+        <button id="again" class="primary">Find another partner</button>
+        <button id="change" class="secondary">Change character</button>
+      </div>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
   </main>
 </body>
 </html>
-

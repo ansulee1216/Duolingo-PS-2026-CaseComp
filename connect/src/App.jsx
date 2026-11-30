@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import lilyIcon from './assets/lily-icon.png';
+import lilyFull from './assets/lily-full.png';
 import {
   Mic,
   MicOff,
@@ -10,7 +12,7 @@ import {
   Gem,
   Heart,
   Home,
-  Shield,
+  ChevronLeft,
   User,
   Users,
   Sparkles,
@@ -35,12 +37,13 @@ import {
   AudioLines,
   Star,
   BookOpen,
-  Video
+  Video,
+  ArrowLeftRight
 } from 'lucide-react';
 
 /* ==========================================================================
-   DUOLINGO CONNECT — PROTOTYPE
-   Tap Connect → choose Lily (AI) or a real learner → your avatar speaks for
+   DUO TALK — PROTOTYPE
+   Tap Duo Talk → choose Lily (AI) or a real learner → your avatar speaks for
    you. Face is hidden by default; real vs. synthetic voice is the user's call.
    ========================================================================== */
 
@@ -70,6 +73,107 @@ const C = {
   night: '#131F24',
   nightCard: '#202F36',
   nightBorder: '#37464F'
+};
+
+// Duolingo-style rounded flags (emoji flags render inconsistently and look off-brand)
+const starPts = (cx, cy, r, rot = -90) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = ((rot + i * 36) * Math.PI) / 180;
+    const rr = i % 2 ? r * 0.4 : r;
+    return `${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`;
+  }).join(' ');
+
+const FLAG_ART = {
+  ES: (
+    <>
+      <rect width="32" height="24" fill="#C60B1E" />
+      <rect y="6" width="32" height="12" fill="#FFC400" />
+      <rect x="7" y="9" width="5" height="6" rx="1" fill="#C60B1E" />
+      <rect x="8.5" y="10.5" width="2" height="3" fill="#FFC400" />
+    </>
+  ),
+  JA: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <circle cx="16" cy="12" r="6.5" fill="#BC002D" />
+    </>
+  ),
+  ZH: (
+    <>
+      <rect width="32" height="24" fill="#DE2910" />
+      <polygon points={starPts(7, 7, 4)} fill="#FFDE00" />
+      {[[13, 3], [15, 6], [15, 10], [13, 13]].map(([x, y], i) => (
+        <polygon key={i} points={starPts(x, y, 1.3, -90 + i * 20)} fill="#FFDE00" />
+      ))}
+    </>
+  ),
+  EN: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      {[0, 2, 4, 6, 8, 10, 12].map((i) => (
+        <rect key={i} y={(i * 24) / 13} width="32" height={24 / 13} fill="#B22234" />
+      ))}
+      <rect width="14" height={(24 * 7) / 13} fill="#3C3B6E" />
+      {[[3, 3], [7, 3], [11, 3], [5, 6.5], [9, 6.5], [3, 10], [7, 10], [11, 10]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r=".8" fill="#fff" />
+      ))}
+    </>
+  ),
+  KO: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <path d="M10 12a6 6 0 0112 0z" fill="#CD2E3A" />
+      <path d="M10 12a6 6 0 0012 0z" fill="#0047A0" />
+      <circle cx="13" cy="12" r="3" fill="#CD2E3A" />
+      <circle cx="19" cy="12" r="3" fill="#0047A0" />
+      {[[4, 4, 35], [26, 4, -35], [4, 18, -35], [26, 18, 35]].map(([x, y, r], i) => (
+        <g key={i} transform={`rotate(${r} ${x + 1.5} ${y + 1.5})`} fill="#000">
+          <rect x={x} y={y} width="3" height=".7" />
+          <rect x={x} y={y + 1.2} width="3" height=".7" />
+          <rect x={x} y={y + 2.4} width="3" height=".7" />
+        </g>
+      ))}
+    </>
+  ),
+  FR: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <rect width="11" height="24" fill="#0055A4" />
+      <rect x="21" width="11" height="24" fill="#EF4135" />
+    </>
+  ),
+  HI: (
+    <>
+      <rect width="32" height="24" fill="#fff" />
+      <rect width="32" height="8" fill="#FF9933" />
+      <rect y="16" width="32" height="8" fill="#138808" />
+      <circle cx="16" cy="12" r="3" fill="none" stroke="#000080" strokeWidth="1" />
+      <circle cx="16" cy="12" r=".8" fill="#000080" />
+    </>
+  )
+};
+
+const CourseFlag = ({ code, width = 32, className = '', style }) => {
+  const id = `flag-clip-${code}`;
+  return (
+    <svg
+      width={width}
+      height={(width * 24) / 32}
+      viewBox="0 0 32 24"
+      className={`inline-block shrink-0 align-middle ${className}`}
+      style={style}
+      role="img"
+      aria-label={LANGS[code]?.name ?? code}
+    >
+      <defs>
+        <clipPath id={id}>
+          <rect width="32" height="24" rx="4.5" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${id})`}>{FLAG_ART[code]}</g>
+      <rect x="1" y="1" width="30" height="22" rx="3.5" fill="none" stroke="rgba(0,0,0,.14)" strokeWidth="2" />
+    </svg>
+  );
 };
 
 const PHONE_W = 390;
@@ -215,56 +319,17 @@ const SYNTH_VOICES = [
    CHARACTER ART (from the original MVP — swap for official design-system
    assets before anything ships)
    ========================================================================== */
-const LilyAvatarSVG = ({ isSpeaking = false, isEyeRolling = false, isCardIcon = false }) => {
-  const viewBox = isCardIcon ? '18 14 164 176' : '0 0 200 280';
-
-  return (
-    <svg className="w-full h-full select-none" viewBox={viewBox} fill="none">
-      <rect x="0" y="0" width="200" height="280" fill="#E6DEFF" />
-      <g className={isSpeaking ? 'duo-talk' : ''}>
-        <path d="M 44 82 C 44 16, 156 16, 156 82 L 172 175 L 25 175 Z" fill="#9B6DFF" />
-        <rect x="78" y="218" width="33" height="58" fill="#9B6DFF" />
-        <rect x="79" y="144" width="32" height="32" fill="#4A306D" />
-        <path d="M 79 167 L 111 167 L 138 208 Q 144 222 128 222 L 62 222 Q 46 222 52 208 Z" fill="#4A306D" />
-        <path d="M 67 204 C 71 196, 80 196, 83 200 L 76 208 C 70 208, 66 206, 67 204 Z" fill="#F9C4AC" />
-        <path d="M 103 196 C 112 193, 121 199, 120 206 C 118 210, 111 208, 108 202 Z" fill="#F9C4AC" />
-        <path d="M 55 212 Q 95 202 133 212" stroke="#3B235A" strokeWidth="5" strokeLinecap="round" fill="none" />
-        <path d="M 68 206 L 118 208" stroke="#3B235A" strokeWidth="4" strokeLinecap="round" fill="none" />
-        <circle cx="155" cy="112" r="12" fill="#F9C4AC" />
-        <path d="M 73 56 L 146 56 L 146 119 C 146 136, 134 146, 115 146 L 73 146 Z" fill="#F9C4AC" />
-        <rect x="68" y="84" width="27" height="32" rx="13.5" fill="#FFFFFF" />
-        <circle
-          cx={isEyeRolling ? '85' : '83'}
-          cy={isEyeRolling ? '97' : '101'}
-          r="7.5"
-          fill="#3D314A"
-          style={{ transition: 'all 0.25s ease' }}
-        />
-        <path d="M 68 97 C 68 86, 95 86, 95 97 L 95 101 L 68 101 Z" fill="#9B6DFF" />
-        <rect x="99" y="84" width="32" height="32" rx="16" fill="#FFFFFF" />
-        <circle
-          cx={isEyeRolling ? '116' : '113'}
-          cy={isEyeRolling ? '97' : '101'}
-          r="7.5"
-          fill="#3D314A"
-          style={{ transition: 'all 0.25s ease' }}
-        />
-        <path d="M 99 97 C 99 84, 131 84, 131 97 L 131 101 L 99 101 Z" fill="#9B6DFF" />
-        <path d="M 97 109 C 91 116, 90 125, 97 125 C 104 125, 103 116, 97 109 Z" fill="#E08A70" />
-        {isSpeaking ? (
-          <ellipse cx="115" cy="132" rx="7.5" ry="5.5" fill="#4A306D">
-            <animate attributeName="ry" values="1.8;6.5;2.2;5.8;1.8" dur="0.24s" repeatCount="indefinite" />
-          </ellipse>
-        ) : (
-          <path d="M 108 136 Q 118 125 123 130" stroke="#E08A70" strokeWidth="4.5" strokeLinecap="round" fill="none" />
-        )}
-        <path d="M 75 50 C 78 74, 112 87, 154 87 L 154 45 L 75 45 Z" fill="#9B6DFF" />
-        <path d="M 75 52 C 84 74, 114 86, 148 86" stroke="#8556E8" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-        <path d="M 44 65 C 44 35, 76 35, 75 52 L 75 175 L 25 175 Z" fill="#A575FF" />
-      </g>
-    </svg>
-  );
-};
+// Official Lily art: a tight head crop for icons, the full figure for the call stage
+const LilyAvatarSVG = ({ isSpeaking = false, isCardIcon = false }) => (
+  <div className="w-full h-full select-none flex items-end justify-center" style={{ background: '#E6DEFF' }}>
+    <img
+      src={isCardIcon ? lilyIcon : lilyFull}
+      alt=""
+      draggable={false}
+      className={`${isCardIcon ? 'w-full h-full object-cover' : 'h-[92%] w-auto object-contain'} ${isSpeaking ? 'duo-talk' : ''}`}
+    />
+  </div>
+);
 
 const AVATAR_BG = ['#FDF0A6', '#D7FFB8', '#DDF4FF'];
 
@@ -381,7 +446,6 @@ const COURSES = [
   {
     code: 'ES',
     name: 'Spanish',
-    flag: '🇪🇸',
     speechLang: 'es-ES',
     voicePreview: '¡Hola! Encantado de conocerte.',
     guardDemo: '¡Escríbeme al 310-555-0142 o búscame en Insta, @alex.mad!',
@@ -410,7 +474,7 @@ const COURSES = [
     peers: [
       {
         name: 'Maya',
-        country: '🇪🇸 Spain',
+        country: 'Spain',
         level: 'Native speaker',
         preset: 0,
         voice: { pitch: 1.15, rate: 1.0 },
@@ -436,7 +500,7 @@ const COURSES = [
       },
       {
         name: 'Mateo',
-        country: '🇲🇽 Mexico',
+        country: 'Mexico',
         level: 'Native speaker',
         preset: 1,
         voice: { pitch: 0.9, rate: 1.02 },
@@ -458,7 +522,7 @@ const COURSES = [
       },
       {
         name: 'Diego',
-        country: '🇦🇷 Argentina',
+        country: 'Argentina',
         level: 'Native speaker',
         preset: 2,
         voice: { pitch: 0.8, rate: 1.0 },
@@ -482,7 +546,6 @@ const COURSES = [
   {
     code: 'JA',
     name: 'Japanese',
-    flag: '🇯🇵',
     speechLang: 'ja-JP',
     voicePreview: 'はじめまして！よろしくね。',
     guardDemo: 'インスタ @alex_tokyo をフォローしてね！電話は 090-1234-5678 だよ。',
@@ -505,7 +568,7 @@ const COURSES = [
     peers: [
       {
         name: 'Kenji',
-        country: '🇯🇵 Japan',
+        country: 'Japan',
         level: 'Native speaker',
         preset: 1,
         voice: { pitch: 0.9, rate: 1.0 },
@@ -525,7 +588,7 @@ const COURSES = [
       },
       {
         name: 'Sora',
-        country: '🇯🇵 Japan',
+        country: 'Japan',
         level: 'Native speaker',
         preset: 0,
         voice: { pitch: 1.2, rate: 1.0 },
@@ -544,7 +607,6 @@ const COURSES = [
   {
     code: 'ZH',
     name: 'Chinese',
-    flag: '🇨🇳',
     speechLang: 'zh-CN',
     voicePreview: '你好！很高兴认识你。',
     guardDemo: '加我微信吧，我的手机号是 138-1234-5678！',
@@ -566,7 +628,7 @@ const COURSES = [
     peers: [
       {
         name: 'Lin',
-        country: '🇹🇼 Taiwan',
+        country: 'Taiwan',
         level: 'Native speaker',
         preset: 0,
         voice: { pitch: 1.15, rate: 1.0 },
@@ -665,7 +727,7 @@ const STYLES = `
     letter-spacing: 0.06em; transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
     user-select: none;
   }
-  .duo-btn:hover { filter: brightness(1.05); }
+  @media (hover: hover) and (pointer: fine) { .duo-btn:hover:not(:disabled) { filter: brightness(1.05); } }
   .duo-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 0 transparent !important; }
   .duo-btn:disabled { cursor: default; filter: none; }
   .duo-green  { background: ${C.feather}; color: #fff; box-shadow: 0 4px 0 ${C.featherDark}; }
@@ -679,20 +741,28 @@ const STYLES = `
     background: #fff; border: 2px solid ${C.swan}; border-radius: 16px; box-shadow: 0 4px 0 ${C.swan};
   }
   .duo-card-press { transition: transform .08s ease, box-shadow .08s ease; cursor: pointer; }
-  .duo-card-press:active { transform: translateY(4px); box-shadow: 0 0 0 0 transparent; }
+  /* Press the card only when the press isn't on its own button (that button presses itself) */
+  .duo-card-press:active:not(:has(button:active)) { transform: translateY(4px); box-shadow: 0 0 0 0 transparent; }
+  .duo-chip { transition: transform .08s ease, box-shadow .08s ease, color .15s ease; }
+  .duo-chip:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 0 transparent !important; }
+  .duo-tooltip { position: relative; }
+  .duo-tooltip::after {
+    content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff;
+    border-right: 2px solid ${C.swan}; border-bottom: 2px solid ${C.swan}; transform: translateX(-50%) rotate(45deg); border-bottom-right-radius: 3px;
+  }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }
 
   @keyframes duoTalk { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
   .duo-talk { animation: duoTalk .45s ease-in-out infinite; transform-box: fill-box; }
-  @keyframes popIn { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.06) } 100% { transform: scale(1); opacity: 1 } }
-  .pop-in { animation: popIn .38s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes popIn { from { transform: scale(.94); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+  .pop-in { animation: popIn .22s cubic-bezier(.23,1,.32,1) both; }
   @keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
-  .slide-up { animation: slideUp .32s cubic-bezier(.2,.9,.3,1) both; }
+  .slide-up { animation: slideUp .4s cubic-bezier(.32,.72,0,1) both; }
   @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
-  .fade-in { animation: fadeIn .25s ease both; }
+  .fade-in { animation: fadeIn .2s ease-out both; }
   @keyframes riseIn { from { transform: translateY(8px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
-  .rise-in { animation: riseIn .28s ease both; }
+  .rise-in { animation: riseIn .26s cubic-bezier(.23,1,.32,1) both; }
   @keyframes ring { 0% { transform: scale(.85); opacity: .55 } 100% { transform: scale(1.9); opacity: 0 } }
   .ring-pulse { animation: ring 1.8s ease-out infinite; }
   @keyframes floaty { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
@@ -711,6 +781,12 @@ const STYLES = `
   .super-text { background: linear-gradient(100deg, #26F4C0 0%, #2B9BFF 38%, #A960FF 70%, #FF6BD6 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .super-chip { font-size: 10px; font-weight: 900; letter-spacing: .08em; color: #fff; padding: 2px 7px; border-radius: 8px; background: linear-gradient(100deg, #2B9BFF, #A960FF 60%, #FF6BD6); }
   .duo-super { color: #fff; background: linear-gradient(100deg, #2B9BFF 0%, #A960FF 60%, #FF6BD6 100%); box-shadow: 0 4px 0 #6A3FC4; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pop-in, .rise-in, .slide-up { animation-name: fadeIn; }
+    .duo-talk, .floaty, .ring-pulse, .speak-ring, .twinkle, .flicker, .eq-bar, .animate-ping { animation: none !important; }
+    .duo-btn, .duo-card-press, .duo-chip { transition-property: filter, color, background-color; }
+  }
 `;
 
 const Toggle = ({ on, onChange, label }) => (
@@ -719,12 +795,16 @@ const Toggle = ({ on, onChange, label }) => (
     aria-checked={on}
     aria-label={label}
     onClick={() => onChange(!on)}
-    className="relative w-[52px] h-[30px] rounded-full transition-colors shrink-0"
+    className="relative w-[52px] h-[30px] rounded-full transition-colors duration-200 shrink-0"
     style={{ background: on ? C.feather : C.swan }}
   >
     <span
-      className="absolute top-[3px] w-6 h-6 rounded-full bg-white transition-all"
-      style={{ left: on ? 25 : 3, boxShadow: '0 2px 0 rgba(0,0,0,.12)' }}
+      className="absolute top-[3px] left-[3px] w-6 h-6 rounded-full bg-white"
+      style={{
+        transform: `translateX(${on ? 22 : 0}px)`,
+        transition: 'transform .2s cubic-bezier(.23,1,.32,1)',
+        boxShadow: '0 2px 0 rgba(0,0,0,.12)'
+      }}
     />
   </button>
 );
@@ -778,13 +858,13 @@ const RedactedText = ({ segments }) => (
    Get close to someone → Say hi. Groups form, merge and break up freely.
    ========================================================================== */
 const LANGS = {
-  ES: { flag: '🇪🇸', name: 'Spanish' },
-  JA: { flag: '🇯🇵', name: 'Japanese' },
-  ZH: { flag: '🇨🇳', name: 'Chinese' },
-  EN: { flag: '🇺🇸', name: 'English' },
-  KO: { flag: '🇰🇷', name: 'Korean' },
-  FR: { flag: '🇫🇷', name: 'French' },
-  HI: { flag: '🇮🇳', name: 'Hindi' }
+  ES: { name: 'Spanish' },
+  JA: { name: 'Japanese' },
+  ZH: { name: 'Chinese' },
+  EN: { name: 'English' },
+  KO: { name: 'Korean' },
+  FR: { name: 'French' },
+  HI: { name: 'Hindi' }
 };
 
 const LEVELS = [
@@ -1913,7 +1993,6 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
   const canHelp = (p) => Object.keys(p.learning).filter((l) => teaches.includes(l));
   const goodMatch = (p) => p.native === code && canHelp(p).length > 0;
 
-  const myLevel = LEVELS.find((l) => l.id === level);
   const sorted = [...people].sort((a, b) => goodMatch(b) - goodMatch(a));
 
   const token = (p, isMe = false) => {
@@ -1951,7 +2030,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
           }}
         >
           {isMe ? 'You' : p.name}
-          {!isMe && <span style={{ marginLeft: 3 }}>{p.native === code ? LANGS[code].flag : ''}</span>}
+          {!isMe && p.native === code && <CourseFlag code={code} width={14} style={{ marginLeft: 4, marginTop: -2 }} />}
         </div>
       </div>
     );
@@ -2023,15 +2102,13 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
         <div style={{ minWidth: 0 }}>
           <div className="flex items-center gap-1.5">
             <span style={{ fontSize: 16, fontWeight: 900, color: C.eel }}>{p.name}</span>
-            {capsule(p.native === code ? `${LANGS[code].flag} Native` : role.label, role.color, role.bg)}
+            {capsule(p.native === code ? 'Native' : role.label, role.color, role.bg)}
           </div>
           <div style={{ fontSize: 12, fontWeight: 800, color: C.wolf, marginTop: 1 }}>
             {helps.length ? (
-              <span style={{ color: '#B38600' }}>
-                ★ Learning {helps.map((l) => `${LANGS[l].flag} ${LANGS[l].name}`).join(', ')} · you can help
-              </span>
+              <span style={{ color: '#B38600' }}>Learning {helps.map((l) => LANGS[l].name).join(' and ')}, which you can help with</span>
             ) : (
-              `Speaks ${LANGS[p.native].flag} ${LANGS[p.native].name}`
+              `Speaks ${LANGS[p.native].name}`
             )}
           </div>
         </div>
@@ -2111,6 +2188,8 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
         </div>
       </div>
 
+      <div className="absolute inset-x-0 top-0 pointer-events-none" style={{ height: 120, zIndex: 35, background: 'linear-gradient(rgba(46,32,24,.9), rgba(46,32,24,.55) 45%, rgba(46,32,24,0))' }} />
+
       {/* Top HUD */}
       <div className="absolute inset-x-0 flex items-start justify-between gap-2" style={{ top: 56, padding: '0 14px', zIndex: 40, pointerEvents: 'none' }}>
         <button
@@ -2128,7 +2207,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
             <span className="super-chip">SUPER</span>
           </div>
           <div style={{ fontSize: 11, fontWeight: 800, color: C.wolf }}>
-            {LANGS[code].flag} {LANGS[code].name} · {people.length} people here · you're {myLevel.label}
+            <CourseFlag code={code} width={16} className="mr-1 -mt-0.5" />{people.length} people here
           </div>
         </div>
       </div>
@@ -2158,8 +2237,10 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
         {!mg && !nearby && (
           <div>
             <div className="flex items-center justify-between">
-              <span style={{ fontSize: 12, fontWeight: 900, letterSpacing: '.06em', textTransform: 'uppercase', color: C.hare }}>Who's here</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#B38600' }}>★ good match for you</span>
+              <span style={{ fontSize: 15, fontWeight: 900, color: C.eel }}>Who’s here</span>
+              <span className="flex items-center gap-1" style={{ fontSize: 13, fontWeight: 800, color: '#B38600' }}>
+                <Star className="w-3.5 h-3.5" fill={C.bee} color={C.bee} /> Good match
+              </span>
             </div>
             <div className="flex gap-2.5 overflow-x-auto no-scrollbar mt-2 -mx-4 px-4 pb-1">
               {sorted.map((p) => (
@@ -2181,20 +2262,26 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                         <Star className="w-2.5 h-2.5" fill="#fff" color="#fff" />
                       </span>
                     )}
-                    {p.groupId && <span style={{ position: 'absolute', left: -3, bottom: -2, fontSize: 12 }}>💬</span>}
+                    {p.groupId && (
+                      <span
+                        aria-label="In a conversation"
+                        style={{ position: 'absolute', left: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, background: C.macaw, border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <MessageCircle className="w-2.5 h-2.5" color="#fff" strokeWidth={3.5} />
+                      </span>
+                    )}
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 900, color: C.eel }}>{p.name}</span>
                 </button>
               ))}
             </div>
-            <p style={{ fontSize: 12, fontWeight: 700, color: C.wolf, marginTop: 6 }}>Tap someone to walk over, or tap the floor.</p>
           </div>
         )}
 
         {!mg && nearby && (
           <div className="rise-in" key={nearby.type === 'group' ? nearby.g.id : nearby.p.id}>
-            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '.06em', textTransform: 'uppercase', color: C.hare }}>
-              {nearby.type === 'group' ? `Conversation · ${nearby.people.length} people` : 'Nearby'}
+            <div style={{ fontSize: 15, fontWeight: 900, color: C.eel }}>
+              {nearby.type === 'group' ? `${nearby.people.length} people talking` : 'Nearby'}
             </div>
             <div className="mt-2 space-y-2">{nearby.people.slice(0, 2).map(personCard)}</div>
             {nearby.people.length > 2 && <div style={{ fontSize: 12, fontWeight: 800, color: C.wolf, marginTop: 4 }}>+{nearby.people.length - 2} more</div>}
@@ -2251,7 +2338,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                     <span style={{ fontWeight: 900, color: l.me ? C.macaw : l.color }}>{l.who}: </span>
                     {main}
                     {sub && <span style={{ color: C.hare }}> — {sub}</span>}
-                    {l.teach && <span style={{ marginLeft: 6 }}>{capsule('★ You can help!', '#B38600', '#FFF4CC')}</span>}
+                    {l.teach && <span style={{ marginLeft: 6 }}>{capsule('You can help', '#B38600', '#FFF4CC')}</span>}
                   </div>
                 );
               })}
@@ -2274,8 +2361,8 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                   key={l.label}
                   disabled={busy}
                   onClick={() => userSay(l)}
-                  className="shrink-0 rounded-xl border-2"
-                  style={{ padding: '6px 10px', fontSize: 12, fontWeight: 800, borderColor: C.swan, boxShadow: `0 3px 0 ${C.swan}`, color: busy ? C.hare : C.eel, background: '#fff' }}
+                  className="duo-chip shrink-0 rounded-xl border-2"
+                  style={{ padding: '7px 11px', fontSize: 13, fontWeight: 800, borderColor: C.swan, boxShadow: `0 3px 0 ${C.swan}`, color: busy ? C.hare : C.eel, background: '#fff' }}
                 >
                   {l.label}
                 </button>
@@ -2308,7 +2395,7 @@ function LivingRoom({ course, avatarPreset, voiceMode, synthVoice, teaches, leve
                   const next = voice === 'synthetic' ? 'real' : 'synthetic';
                   setVoice(next);
                   playDuoSound('pop');
-                  toastIt(next === 'real' ? 'Real voice on' : `Synthetic voice on · ${synthVoice.label}`);
+                  toastIt(next === 'real' ? 'Real voice on' : `Synthetic voice on (${synthVoice.label})`);
                 }}
                 aria-label="Switch voice"
               >
@@ -2338,8 +2425,14 @@ export default function App() {
 
   useEffect(() => {
     const returnToConnect = (event) => {
-      if (event.origin !== window.location.origin || event.source !== liveFrame.current?.contentWindow ||
-          event.data !== 'character-chat:back') return;
+      if (event.origin !== window.location.origin || event.source !== liveFrame.current?.contentWindow) return;
+      // Duos' "Edit" on the avatar card opens the same call identity sheet as the Connect tab
+      if (event.data === 'character-chat:edit-identity') {
+        playDuoSound('pop');
+        setSheet('edit');
+        return;
+      }
+      if (event.data !== 'character-chat:back') return;
       setLiveChat(false);
       requestAnimationFrame(() => liveButton.current?.focus());
     };
@@ -2371,7 +2464,6 @@ export default function App() {
   const [meSpeaking, setMeSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [muted, setMuted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [input, setInput] = useState('');
   const [stats, setStats] = useState({ turns: 0, phrases: 0, blocked: 0 });
@@ -2389,6 +2481,21 @@ export default function App() {
   const course = COURSES[courseIdx];
   const peer = course.peers[peerIdx % course.peers.length];
   const synthVoice = SYNTH_VOICES.find((v) => v.id === synthVoiceId);
+  const duosVoice = voiceMode === 'real' ? 'real' : synthVoiceId;
+
+  // Duos reads the call identity from its URL once, then follows edits by message,
+  // so changing your avatar while Duos is open never reloads it.
+  const liveSrc = useMemo(
+    () => `/character-chat?connect&avatar=${avatarPreset}&voice=${duosVoice}`,
+    [liveChat]
+  );
+  useEffect(() => {
+    if (!liveChat) return;
+    liveFrame.current?.contentWindow?.postMessage(
+      { type: 'character-chat:identity', avatar: avatarPreset, voice: duosVoice },
+      window.location.origin
+    );
+  }, [liveChat, avatarPreset, duosVoice]);
   const inCallFlow = ['ringing', 'matching', 'matched', 'call', 'recap'].includes(phase);
 
   const callToken = useRef(0);
@@ -2477,7 +2584,6 @@ export default function App() {
     setMeSpeaking(false);
     setListening(false);
     setBusy(false);
-    setMuted(false);
     setKeyboardOpen(false);
     setRating(null);
     topicCursor.current = 0;
@@ -2580,10 +2686,6 @@ export default function App() {
   // ---- the user speaks -----------------------------------------------------------
   const userSays = async (text, topic) => {
     if (phase !== 'call') return;
-    if (muted) {
-      showToast('Your mic is muted');
-      return;
-    }
     const token = callToken.current;
 
     // Duo Guardian: catch personal info before it reaches a real person
@@ -2631,10 +2733,6 @@ export default function App() {
 
   const onSpeakPress = () => {
     if (phase !== 'call' || busy || listening) return;
-    if (muted) {
-      showToast('Your mic is muted');
-      return;
-    }
     playDuoSound('pop');
     const scripted = nextTopic();
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2692,7 +2790,7 @@ export default function App() {
     const next = voiceMode === 'synthetic' ? 'real' : 'synthetic';
     setVoiceMode(next);
     playDuoSound('pop');
-    showToast(next === 'real' ? `${peer.name} now hears your real voice` : `Synthetic voice on · ${synthVoice.label}`);
+    showToast(next === 'real' ? `${peer.name} now hears your real voice` : `Synthetic voice on (${synthVoice.label})`);
   };
 
   const previewVoice = (v) => {
@@ -2721,7 +2819,7 @@ export default function App() {
     playDuoSound('match');
     setSubscribed(true);
     setRoomStep('setup');
-    showToast('Welcome to Super!');
+    showToast('Super is on');
   };
   const enterRoom = () => {
     playDuoSound('connect');
@@ -2731,7 +2829,7 @@ export default function App() {
   const exitRoom = ({ people, seconds }) => {
     setInRoom(false);
     roomExitRef.current = null;
-    showToast(people ? `You talked with ${people} ${people === 1 ? 'person' : 'people'} · ${fmt(seconds)}` : 'See you next time!');
+    showToast(people ? `You talked with ${people} ${people === 1 ? 'person' : 'people'}` : 'You left the room');
   };
 
   const openLiveChat = () => {
@@ -2739,6 +2837,71 @@ export default function App() {
     setTab('connect');
     setLiveChat(true);
   };
+
+  // ---- design tool: jump to any screen (dev only; stripped from builds) ----------
+  if (import.meta.env.DEV) {
+    const sampleCall = (who) => {
+      const topic = (who === 'lily' ? course.lilyTopics : course.peers[0].topics)[0];
+      const lines = [
+        { who: 'them', text: who === 'lily' ? course.lilyGreeting : course.peers[0].greeting },
+        { who: 'me', text: topic.userSay },
+        { who: 'them', text: topic.reply, tip: topic.tip },
+      ];
+      const redaction = who === 'peer' && redactPII(course.guardDemo);
+      if (redaction) {
+        lines.push({ who: 'me', segments: redaction.segments });
+        lines.push({ who: 'guard', text: `Duo Guardian muted personal info before ${course.peers[0].name} could hear it.` });
+      }
+      setTranscript(lines.map((l, i) => ({ id: i, ...l })));
+      setSeconds(94);
+      setStats({ turns: 2, phrases: 1, blocked: redaction ? redaction.count : 0 });
+    };
+    const flow = (m, p, extra) => () => { setMode(m); setPeerIdx(0); setPhase(p); extra?.(); };
+    const screens = {
+      'Home tabs': {
+        'Connect': () => setTab('connect'),
+        'Learn': () => setTab('learn'),
+        'Safety': () => setTab('safety'),
+        'Profile': () => setTab('profile'),
+        'Before you connect (sheet)': () => setSheet('precall'),
+        'Call identity (sheet)': () => setSheet('edit'),
+      },
+      'Call Lily': {
+        'Ringing': flow('lily', 'ringing'),
+        'In call': flow('lily', 'call', () => sampleCall('lily')),
+        'Recap': flow('lily', 'recap', () => sampleCall('lily')),
+      },
+      'Real person': {
+        'Matching': flow('peer', 'matching', () => setMatchStep(2)),
+        'Matched': flow('peer', 'matched', () => setMatchStep(4)),
+        'In call (with Guardian)': flow('peer', 'call', () => sampleCall('peer')),
+        'Recap': flow('peer', 'recap', () => sampleCall('peer')),
+      },
+      'Connect Rooms': {
+        'Paywall': () => setRoomStep('paywall'),
+        'Room setup': () => { setSubscribed(true); setRoomStep('setup'); },
+        'In a room': () => { setSubscribed(true); setInRoom(true); },
+      },
+      'Duos': { 'Duos': () => setLiveChat(true) },
+    };
+    window.__designScreens = {
+      groups: Object.fromEntries(Object.entries(screens).map(([g, s]) => [g, Object.keys(s)])),
+      go: (group, name) => {
+        callToken.current += 1;
+        resetCall();
+        clearTimeout(toastTimer.current);
+        setToast(null);
+        setSheet(null);
+        setRoomStep(null);
+        setInRoom(false);
+        setLiveChat(false);
+        setPhase('idle');
+        setMode(null);
+        setTab('connect');
+        screens[group][name]();
+      },
+    };
+  }
 
   keyRef.current = { phase, sheet, startLily, hangUp, nextPartner, triggerGuardianDemo, switchCourse, closeRecap, inRoom, roomStep, openRooms, liveChat, openLiveChat };
   useEffect(() => {
@@ -2798,53 +2961,108 @@ export default function App() {
     </div>
   );
 
+  const StatIcon = {
+    streak: (
+      <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1.5c.6 3.2 2.6 4.9 4.6 7 1.9 2 3.4 4.2 3.4 7.3 0 4.5-3.6 7.7-8 7.7s-8-3.2-8-7.7c0-2.6 1.1-4.6 2.6-6.2.4 1.6 1.2 2.7 2.4 3.2-.5-4.6 1.4-8.6 3-11.3z" fill={C.fox} />
+        <path d="M11 12.2c1.6 1.6 3.4 3 3.4 5.3A3.4 3.4 0 0111 21a3.4 3.4 0 01-3.4-3.5c0-2.3 1.8-3.7 3.4-5.3z" fill={C.bee} />
+      </svg>
+    ),
+    gem: (
+      <svg width="22" height="24" viewBox="0 0 22 24" aria-hidden="true">
+        <path d="M11 1l9.5 5.5v11L11 23 1.5 17.5v-11z" fill={C.macaw} />
+        <path d="M11 1l9.5 5.5L11 12 1.5 6.5z" fill="#4FC8FF" />
+        <path d="M11 12l9.5-5.5v11L11 23z" fill={C.macawDark} />
+        <path d="M5 7.4l3.4-2" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" opacity=".85" />
+      </svg>
+    ),
+    energy: (
+      <svg width="26" height="20" viewBox="0 0 26 20" aria-hidden="true">
+        <rect x="1" y="2" width="21" height="16" rx="4.5" fill="#FF86D0" />
+        <rect x="22.5" y="7" width="2.5" height="6" rx="1.2" fill="#FF86D0" />
+        <path d="M12.8 4.5L7.6 11h3.6l-1.4 4.5L15.4 9h-3.7z" fill="#fff" />
+      </svg>
+    )
+  };
+
   const TopStats = () => (
-    <header className="pt-[54px] px-4 pb-2.5 flex items-center justify-between bg-white border-b-2 shrink-0" style={{ borderColor: C.swan }}>
+    <header className="pt-[54px] px-5 pb-2 flex items-center justify-between bg-white shrink-0">
       <button
         onClick={() => switchCourse((courseIdx + 1) % COURSES.length)}
-        className="flex items-center gap-1.5 px-2 py-1 rounded-xl hover:bg-[#F7F7F7] transition"
+        className="flex items-center rounded-lg transition-opacity duration-200 hover:opacity-80"
         title="Switch course"
       >
-        <span className="text-[22px] leading-none">{course.flag}</span>
+        <CourseFlag code={course.code} width={32} />
+        <span className="ml-2 font-extrabold text-[16px]" style={{ color: C.wolf }}>35</span>
       </button>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.fox }}>
-        <Flame className="w-5 h-5" fill={C.fox} strokeWidth={0} /> 365
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: C.fox }}>
+        {StatIcon.streak} 365
       </span>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.macaw }}>
-        <Gem className="w-5 h-5" fill={C.macaw} strokeWidth={0} /> 1,420
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: C.macaw }}>
+        {StatIcon.gem} 1,420
       </span>
-      <span className="flex items-center gap-1 font-black text-[15px]" style={{ color: C.cardinal }}>
-        <Heart className="w-5 h-5" fill={C.cardinal} strokeWidth={0} /> 5
+      <span className="flex items-center gap-1.5 font-extrabold text-[16px]" style={{ color: '#FF86D0' }}>
+        {StatIcon.energy} 25
       </span>
     </header>
   );
 
+  const NavIcon = {
+    learn: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 14.5h20V27a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill={C.bee} />
+        <path d="M6 14.5h20v3H6z" fill={C.beeDark} />
+        <rect x="12.5" y="18.5" width="7" height="10.5" rx="1.5" fill="#B66E28" />
+        <path d="M14.2 3.6a2.6 2.6 0 0 1 3.6 0l11 10.2c1 .9.3 2.6-1 2.6H4.2c-1.3 0-2-1.7-1-2.6z" fill={C.cardinal} />
+        <path d="M3.4 15.3c.2.7.8 1.1 1.5 1.1h22.2c.7 0 1.3-.4 1.5-1.1z" fill={C.cardinalDark} />
+        <circle cx="16" cy="10.4" r="2.1" fill="#fff" />
+      </svg>
+    ),
+    connect: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M12 6h14a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-1v4.2c0 .8-.9 1.2-1.5.7L18.6 21H12a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z" fill={C.macaw} />
+        <path d="M6 11h11a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-5.4l-4.3 3.7c-.6.5-1.5.1-1.5-.7V25H6a4 4 0 0 1-4-4v-6a4 4 0 0 1 4-4z" fill={C.feather} stroke="#fff" strokeWidth="1.6" />
+        <circle cx="7.4" cy="18" r="1.6" fill="#fff" />
+        <circle cx="11.5" cy="18" r="1.6" fill="#fff" />
+        <circle cx="15.6" cy="18" r="1.6" fill="#fff" />
+      </svg>
+    ),
+    profile: (
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M4.5 29c0-6.4 5.1-10.5 11.5-10.5S27.5 22.6 27.5 29z" fill={C.beetle} />
+        <path d="M4.5 29c.2-1.3.6-2.5 1.2-3.6h20.6c.6 1.1 1 2.3 1.2 3.6z" fill={C.beetleDark} />
+        <circle cx="16" cy="11" r="7.5" fill="#FFD4A8" />
+        <path d="M8.5 10.4C8.7 6.2 12 3.5 16 3.5s7.3 2.7 7.5 6.9c-2.6.3-5.6-.8-7.5-2.9-1.9 2.1-4.9 3.2-7.5 2.9z" fill="#6B3E1F" />
+        <circle cx="13.3" cy="12.2" r="1.1" fill={C.eel} />
+        <circle cx="18.7" cy="12.2" r="1.1" fill={C.eel} />
+      </svg>
+    )
+  };
+
   const NavBar = () => {
     const items = [
-      { id: 'learn', icon: Home, label: 'Learn' },
-      { id: 'connect', icon: Users, label: 'Connect', dot: true },
-      { id: 'safety', icon: Shield, label: 'Safety' },
-      { id: 'profile', icon: User, label: 'Profile' }
+      { id: 'learn', label: 'Learn' },
+      { id: 'connect', label: 'Duo Talk', dot: true },
+      { id: 'profile', label: 'Profile' }
     ];
     return (
-      <nav className="px-3 pt-2 pb-7 border-t-2 bg-white flex items-center justify-around shrink-0" style={{ borderColor: C.swan }}>
-        {items.map(({ id, icon: Icon, label, dot }) => {
-          const active = tab === id;
+      <nav className="px-4 pt-2.5 pb-7 border-t-2 bg-white flex items-center justify-around shrink-0" style={{ borderColor: C.swan }}>
+        {items.map(({ id, label, dot }) => {
+          const active = tab === id || (id === 'connect' && tab === 'safety');
           return (
             <button
               key={id}
               onClick={() => goTab(id)}
               aria-label={label}
-              className="relative w-[64px] h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 border-2 transition"
+              aria-current={active ? 'page' : undefined}
+              className="relative w-[52px] h-[48px] rounded-xl flex items-center justify-center border-2 transition-colors duration-200"
               style={{
                 background: active ? C.iguana : 'transparent',
-                borderColor: active ? C.blueJay : 'transparent',
-                color: active ? C.macaw : C.hare
+                borderColor: active ? C.blueJay : 'transparent'
               }}
             >
-              <Icon className="w-6 h-6" strokeWidth={2.5} />
-              <span className="text-[10px] font-black uppercase tracking-wide">{label}</span>
-              {dot && !active && <span className="absolute top-1 right-3 w-2.5 h-2.5 rounded-full border-2 border-white" style={{ background: C.cardinal }} />}
+              {NavIcon[id]}
+              {dot && !active && <span className="absolute top-1 right-1.5 w-3 h-3 rounded-full border-2 border-white" style={{ background: C.cardinal }} />}
             </button>
           );
         })}
@@ -2859,8 +3077,8 @@ export default function App() {
           <PeerAvatarSVG preset={avatarPreset} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[11px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-            How others see &amp; hear you
+          <div className="text-[15px] font-black" style={{ color: C.eel }}>
+            Your call identity
           </div>
           <div className="flex flex-wrap gap-1.5 mt-1">
             <span
@@ -2875,7 +3093,7 @@ export default function App() {
               style={{ background: C.iguana, color: C.macawDark }}
             >
               <AudioLines className="w-3.5 h-3.5" />
-              {voiceMode === 'synthetic' ? `Synthetic · ${synthVoice.label}` : 'Real voice'}
+              {voiceMode === 'synthetic' ? `${synthVoice.label} voice` : 'Real voice'}
             </span>
           </div>
         </div>
@@ -2896,9 +3114,8 @@ export default function App() {
   const ConnectTab = () => (
     <div className="px-4 pt-4 pb-6 space-y-4">
       <div className="rounded-2xl p-4 text-white relative overflow-hidden" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
-        <div className="text-[12px] font-black uppercase tracking-wider opacity-90">{course.name} · Speaking practice</div>
-        <h1 className="text-[22px] font-black leading-tight mt-0.5">Duolingo Connect</h1>
-        <p className="text-[14px] font-bold opacity-95 mt-1 pr-6 leading-snug">Talk with Lily or a real learner. Your avatar does the talking.</p>
+        <h1 className="text-[22px] font-black leading-tight">Duo Talk</h1>
+        <p className="text-[15px] font-bold mt-1 pr-4 leading-snug">Talk with Lily or a real learner. Your avatar does the talking.</p>
       </div>
 
       {/* Option 1 — Lily */}
@@ -2908,15 +3125,12 @@ export default function App() {
             <LilyAvatarSVG isCardIcon />
           </div>
           <div className="flex-1 min-w-0">
-            <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider" style={{ color: C.beetle }}>
-              <Bot className="w-3.5 h-3.5" /> AI · Always available
-            </span>
-            <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
+            <h2 className="text-[19px] font-black leading-tight flex items-center gap-2" style={{ color: C.eel }}>
               Talk with Lily
+              <span className="text-[11px] font-black uppercase px-1.5 py-0.5 rounded-md text-white" style={{ background: C.beetle }}>
+                AI
+              </span>
             </h2>
-            <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-              Low-pressure practice. Real slang, natural speed, no judgment.
-            </p>
           </div>
         </div>
         <button
@@ -2945,18 +3159,12 @@ export default function App() {
             </div>
           </div>
           <div className="flex-1 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider" style={{ color: C.featherDark }}>
-              <span className="relative flex w-2 h-2">
-                <span className="absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping" style={{ background: C.feather }} />
-                <span className="relative inline-flex w-2 h-2 rounded-full" style={{ background: C.feather }} />
-              </span>
-              42,810 learners online
-            </span>
-            <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
+            <h2 className="text-[19px] font-black leading-tight" style={{ color: C.eel }}>
               Talk with a real person
             </h2>
-            <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-              Get matched with a learner or native speaker. Your face stays hidden.
+            <p className="inline-flex items-center gap-1.5 text-[14px] font-bold mt-0.5" style={{ color: C.featherDark }}>
+              <span className="w-2 h-2 rounded-full" style={{ background: C.feather }} />
+              42,810 online
             </p>
           </div>
         </div>
@@ -3005,15 +3213,9 @@ export default function App() {
           </span>
         </div>
         <div className="mt-3">
-          <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider" style={{ color: C.humpback }}>
-            <Users className="w-3.5 h-3.5" /> New · Group practice
-          </span>
-          <h2 className="text-[19px] font-black leading-tight mt-0.5" style={{ color: C.eel }}>
+          <h2 className="text-[19px] font-black leading-tight" style={{ color: C.eel }}>
             Join a room
           </h2>
-          <p className="text-[13px] font-bold leading-snug mt-0.5" style={{ color: C.wolf }}>
-            Walk around a cozy living room and drop into conversations — one-on-one or in a group.
-          </p>
         </div>
         <button
           className="duo-btn duo-super w-full mt-4 py-3 text-[14px] flex items-center justify-center gap-2"
@@ -3030,12 +3232,12 @@ export default function App() {
 
       <button
         onClick={() => goTab('safety')}
-        className="w-full flex items-center gap-3 p-3 rounded-2xl border-2 text-left transition hover:brightness-[0.98]"
-        style={{ background: C.iguana, borderColor: C.blueJay }}
+        className="duo-chip w-full flex items-center gap-3 p-3 rounded-2xl border-2 text-left"
+        style={{ background: C.iguana, borderColor: C.blueJay, boxShadow: `0 4px 0 ${C.blueJay}` }}
       >
         <ShieldCheck className="w-6 h-6 shrink-0" style={{ color: C.macaw }} strokeWidth={2.5} />
-        <span className="flex-1 text-[13px] font-extrabold leading-snug" style={{ color: C.humpback }}>
-          Age-verified matching and real-time personal-info protection on every call.
+        <span className="flex-1 text-[15px] font-extrabold leading-snug" style={{ color: C.humpback }}>
+          How we keep calls safe
         </span>
         <ChevronRight className="w-5 h-5 shrink-0" style={{ color: C.macaw }} />
       </button>
@@ -3052,14 +3254,21 @@ export default function App() {
     ];
     return (
       <div className="pb-6">
-        <div className="mx-4 mt-4 rounded-2xl p-4 text-white flex items-center justify-between" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
-          <div>
-            <div className="text-[12px] font-black uppercase tracking-wider opacity-90">Section 2, Unit 4</div>
-            <div className="text-[18px] font-black leading-tight">Order at a café</div>
+        <div className="sticky top-0 z-10 bg-white px-4 pt-2 pb-1">
+          <div className="rounded-2xl text-white flex items-stretch overflow-hidden" style={{ background: C.feather, boxShadow: `0 4px 0 ${C.featherDark}` }}>
+            <div className="flex-1 px-4 py-3">
+              <div className="text-[13px] font-extrabold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,.7)' }}>Section 2, Unit 4</div>
+              <div className="text-[18px] font-extrabold leading-tight">Order at a café</div>
+            </div>
+            <button
+              onClick={() => showToast('Guidebook coming soon')}
+              className="w-[56px] flex items-center justify-center border-l-2 transition-colors duration-200 hover:bg-black/5"
+              style={{ borderColor: C.featherDark }}
+              title="Guidebook"
+            >
+              <BookOpen className="w-6 h-6" strokeWidth={2.75} />
+            </button>
           </div>
-          <span className="flex items-center gap-1.5 border-2 border-white/40 rounded-xl px-2.5 py-2 text-[12px] font-black uppercase">
-            <BookOpen className="w-4 h-4" /> Guidebook
-          </span>
         </div>
         <div className="flex flex-col items-center gap-5 pt-10">
           {nodes.map((n, i) => {
@@ -3075,10 +3284,10 @@ export default function App() {
                 {n.kind === 'connect' && (
                   <div className="absolute -top-12 left-1/2 -translate-x-1/2">
                     <div
-                      className="floaty whitespace-nowrap bg-white border-2 rounded-xl px-3 py-1.5 text-[13px] font-black uppercase"
+                      className="floaty duo-tooltip whitespace-nowrap bg-white border-2 rounded-xl px-3 py-1.5 text-[15px] font-black uppercase tracking-wide"
                       style={{ borderColor: C.swan, color: C.beetle }}
                     >
-                      Practice live
+                      Start
                     </div>
                   </div>
                 )}
@@ -3110,18 +3319,24 @@ export default function App() {
 
   const SafetyTab = () => {
     const items = [
-      { icon: Users, bg: C.seaSponge, fg: C.featherDark, title: 'Age-verified matching', body: 'Adults, teens and kids are matched in separate pools. Minors never land in an adult call.' },
-      { icon: EyeOff, bg: '#F3E5FF', fg: C.beetleDark, title: 'Face hidden by default', body: 'Your Duolingo avatar talks for you. Camera stays off unless you turn it on.' },
-      { icon: AudioLines, bg: C.iguana, fg: C.macawDark, title: 'Your voice, your choice', body: 'Use your real voice or a synthetic one. Switch anytime, even mid-call.' },
+      { icon: Users, bg: C.seaSponge, fg: C.featherDark, title: 'Age-verified matching', body: 'Adults, teens and kids are matched separately. Minors are never matched with adults.' },
+      { icon: EyeOff, bg: '#F3E5FF', fg: C.beetleDark, title: 'Face hidden by default', body: 'Your avatar talks for you. Your camera stays off unless you turn it on.' },
+      { icon: AudioLines, bg: C.iguana, fg: C.macawDark, title: 'Your voice, your choice', body: 'Use your real voice or a synthetic one. You can switch during a call.' },
       { icon: ShieldAlert, bg: '#FFE5E5', fg: C.cardinalDark, title: 'Personal info filter', body: 'Phone numbers, addresses and social handles are muted in real time before your partner hears them.' },
-      { icon: Flag, bg: '#FFF4CC', fg: '#B38600', title: 'One-tap report & block', body: 'End the call and report in one step. Reported users are reviewed by our safety team.' }
+      { icon: Flag, bg: '#FFF4CC', fg: '#B38600', title: 'One-tap report & block', body: 'End the call and report in one step. Our safety team reviews every report.' }
     ];
     return (
       <div className="px-4 pt-4 pb-6 space-y-3">
+        <button
+          onClick={() => goTab('connect')}
+          className="flex items-center gap-1 text-[15px] font-black uppercase tracking-wide"
+          style={{ color: C.hare }}
+        >
+          <ChevronLeft className="w-5 h-5" strokeWidth={3} /> Back
+        </button>
         <div className="rounded-2xl p-4 text-white" style={{ background: C.macaw, boxShadow: `0 4px 0 ${C.macawDark}` }}>
-          <div className="text-[12px] font-black uppercase tracking-wider opacity-90">Duo Guardian</div>
-          <h2 className="text-[20px] font-black leading-tight mt-0.5">Safe by design</h2>
-          <p className="text-[14px] font-bold opacity-95 mt-1 leading-snug">Talking to strangers is the biggest barrier. Here's how we remove it.</p>
+          <h2 className="text-[22px] font-black leading-tight">Staying safe</h2>
+          <p className="text-[15px] font-bold mt-1 leading-snug">These protections are on for every call and room.</p>
         </div>
         {items.map(({ icon, bg, fg, title, body }) => (
           <div key={title} className="duo-card p-3.5 flex items-start gap-3">
@@ -3151,7 +3366,7 @@ export default function App() {
             Ansu
           </div>
           <div className="text-[14px] font-bold" style={{ color: C.wolf }}>
-            Learning {course.name} · Joined 2024
+            Joined March 2024
           </div>
         </div>
       </div>
@@ -3204,8 +3419,8 @@ export default function App() {
             <PeerAvatarSVG preset={avatarPreset} />
           </div>
           <div className="flex-1">
-            <div className="text-[12px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-              Your avatar
+            <div className="text-[15px] font-black" style={{ color: C.eel }}>
+              Avatar
             </div>
             <div className="flex gap-2 mt-1.5">
               {[0, 1, 2].map((p) => (
@@ -3215,7 +3430,7 @@ export default function App() {
                     playDuoSound('pop');
                     setAvatarPreset(p);
                   }}
-                  className="w-[52px] h-[52px] rounded-xl overflow-hidden border-2 transition"
+                  className="w-[52px] h-[52px] rounded-xl overflow-hidden border-2 transition-colors duration-200"
                   style={{
                     borderColor: avatarPreset === p ? C.macaw : C.swan,
                     boxShadow: avatarPreset === p ? `0 0 0 2px ${C.iguana}` : 'none',
@@ -3238,7 +3453,7 @@ export default function App() {
               Show my face
             </div>
             <div className="text-[12px] font-bold leading-snug" style={{ color: faceVisible ? '#CC7800' : C.wolf }}>
-              {faceVisible ? 'Your partner will see your camera.' : 'Off — your avatar talks for you.'}
+              {faceVisible ? 'Your partner will see your camera.' : 'Your avatar talks for you.'}
             </div>
           </div>
           <Toggle
@@ -3253,13 +3468,13 @@ export default function App() {
 
         {/* Voice choice */}
         <div className="mt-4">
-          <div className="text-[12px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-            Your voice
+          <div className="text-[15px] font-black" style={{ color: C.eel }}>
+            Voice
           </div>
           <div className="grid grid-cols-2 gap-2 mt-1.5">
             {[
               { id: 'synthetic', label: 'Synthetic', sub: 'Disguises your voice' },
-              { id: 'real', label: 'My real voice', sub: 'Sounds like you' }
+              { id: 'real', label: 'Real voice', sub: 'Sounds like you' }
             ].map((o) => {
               const active = voiceMode === o.id;
               return (
@@ -3269,7 +3484,7 @@ export default function App() {
                     playDuoSound('pop');
                     setVoiceMode(o.id);
                   }}
-                  className="text-left p-3 rounded-2xl border-2 transition"
+                  className="duo-chip text-left p-3 rounded-2xl border-2"
                   style={{
                     borderColor: active ? C.blueJay : C.swan,
                     background: active ? C.iguana : '#fff',
@@ -3297,11 +3512,12 @@ export default function App() {
                       setSynthVoiceId(v.id);
                       previewVoice(v);
                     }}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border-2 text-[13px] font-black transition"
+                    className="duo-chip flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border-2 text-[14px] font-black"
                     style={{
-                      borderColor: active ? C.macaw : C.swan,
+                      borderColor: active ? C.blueJay : C.swan,
                       color: active ? C.macaw : C.wolf,
-                      background: active ? C.iguana : '#fff'
+                      background: active ? C.iguana : '#fff',
+                      boxShadow: `0 3px 0 ${active ? C.blueJay : C.swan}`
                     }}
                   >
                     <Play className="w-3.5 h-3.5" fill="currentColor" /> {v.label}
@@ -3316,7 +3532,7 @@ export default function App() {
           <>
             <div className="flex items-center gap-2 mt-5 text-[12px] font-bold" style={{ color: C.wolf }}>
               <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: C.feather }} />
-              You'll be matched with verified adults (18+) learning or speaking {course.name}.
+              You’ll be matched with verified adults who speak or are learning {course.name}.
             </div>
             <button className="duo-btn duo-green w-full mt-3 py-3.5 text-[15px]" onClick={startPeerMatch}>
               Find a partner
@@ -3341,7 +3557,6 @@ export default function App() {
   const PaywallSheet = () => (
     <div className="absolute inset-0 z-40 flex flex-col justify-end fade-in" style={{ background: 'rgba(0,0,0,.5)' }} onClick={() => setRoomStep(null)}>
       <div className="slide-up rounded-t-[28px] px-5 pt-3 pb-8 text-white relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #0C1F3F 0%, #1B1446 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="absolute -top-16 -right-16 w-56 h-56 rounded-full super-grad" style={{ opacity: 0.25, filter: 'blur(30px)' }} />
         <div className="w-10 h-1.5 rounded-full mx-auto mb-4 bg-white/25" />
         <button onClick={() => setRoomStep(null)} aria-label="Close" className="absolute top-4 right-4 p-1">
           <X className="w-6 h-6 text-white/60" strokeWidth={3} />
@@ -3349,13 +3564,13 @@ export default function App() {
         <div className="text-[13px] font-black tracking-[0.2em] super-text">SUPER DUOLINGO</div>
         <h2 className="text-[26px] font-black leading-tight mt-1">Practice in live rooms</h2>
         <p className="text-[15px] font-bold mt-1.5 leading-snug" style={{ color: '#B9C7E6' }}>
-          Hang out with learners and native speakers in a cozy shared space. Walk up, say hi, talk.
+          Talk with learners and native speakers in a shared room. Walk up to someone to start a conversation.
         </p>
         <div className="mt-5 space-y-3">
           {[
-            ['Unlimited live rooms', 'Drop into one-on-one or group conversations'],
-            ['Find the right people', 'Matched by language, level and what you can teach'],
-            ['Same safety, always', 'Avatars, voice choice and the personal-info filter']
+            ['Unlimited rooms', 'Join one-on-one or group conversations'],
+            ['People at your level', 'Matched by language, level and what you can teach'],
+            ['The same safety protections', 'Your avatar, voice choice and the personal info filter']
           ].map(([t, sub]) => (
             <div key={t} className="flex items-start gap-3">
               <span className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 super-grad">
@@ -3383,7 +3598,6 @@ export default function App() {
   /* ---- Rooms: setup ----------------------------------------------------------- */
   const RoomSetupSheet = () => {
     const teachOptions = ['EN', 'KO', 'ES', 'JA', 'ZH', 'FR'].filter((l) => l !== course.code);
-    const roomCount = ROSTER.filter((p) => p.native === course.code || p.learning[course.code]).length;
     return (
       <div className="absolute inset-0 z-40 flex flex-col justify-end fade-in" style={{ background: 'rgba(0,0,0,.45)' }} onClick={() => setRoomStep(null)}>
         <div className="slide-up bg-white rounded-t-[28px] px-5 pt-3 pb-8" onClick={(e) => e.stopPropagation()}>
@@ -3394,8 +3608,8 @@ export default function App() {
               <h2 className="text-[22px] font-black leading-tight mt-1.5" style={{ color: C.eel }}>
                 Set up your room profile
               </h2>
-              <p className="text-[14px] font-bold mt-0.5" style={{ color: C.wolf }}>
-                We'll put you with people who fit.
+              <p className="text-[15px] font-bold mt-0.5" style={{ color: C.wolf }}>
+                We’ll match you with people at your level.
               </p>
             </div>
             <button onClick={() => setRoomStep(null)} aria-label="Close" className="p-1 -mr-1">
@@ -3403,8 +3617,8 @@ export default function App() {
             </button>
           </div>
 
-          <div className="mt-4 text-[12px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-            I'm practicing
+          <div className="mt-4 text-[15px] font-black" style={{ color: C.eel }}>
+            Language
           </div>
           <div className="grid grid-cols-3 gap-2 mt-1.5">
             {COURSES.map((c, i) => {
@@ -3416,7 +3630,7 @@ export default function App() {
                   className="py-2 rounded-xl border-2 flex flex-col items-center"
                   style={{ borderColor: active ? C.blueJay : C.swan, background: active ? C.iguana : '#fff', boxShadow: `0 3px 0 ${active ? C.blueJay : C.swan}` }}
                 >
-                  <span className="text-[22px] leading-none">{c.flag}</span>
+                  <CourseFlag code={c.code} width={34} />
                   <span className="text-[13px] font-black mt-1" style={{ color: active ? C.macawDark : C.eel }}>
                     {c.name}
                   </span>
@@ -3425,8 +3639,8 @@ export default function App() {
             })}
           </div>
 
-          <div className="mt-4 text-[12px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-            My level
+          <div className="mt-4 text-[15px] font-black" style={{ color: C.eel }}>
+            Your level
           </div>
           <div className="space-y-2 mt-1.5">
             {LEVELS.map((lv) => {
@@ -3459,8 +3673,8 @@ export default function App() {
             })}
           </div>
 
-          <div className="mt-4 text-[12px] font-black uppercase tracking-wider" style={{ color: C.hare }}>
-            I can help others with
+          <div className="mt-4 text-[15px] font-black" style={{ color: C.eel }}>
+            Languages you can help with
           </div>
           <div className="flex flex-wrap gap-2 mt-1.5">
             {teachOptions.map((l) => {
@@ -3476,7 +3690,7 @@ export default function App() {
                   style={{ borderColor: active ? C.feather : C.swan, background: active ? C.seaSponge : '#fff', color: active ? C.featherDark : C.wolf }}
                 >
                   {active && <Check className="w-3.5 h-3.5" strokeWidth={4} />}
-                  {LANGS[l].flag} {LANGS[l].name}
+                  <CourseFlag code={l} width={20} className="mr-0.5" /> {LANGS[l].name}
                 </button>
               );
             })}
@@ -3484,7 +3698,9 @@ export default function App() {
 
           <div className="flex items-center gap-2 mt-4 text-[12px] font-bold" style={{ color: C.wolf }}>
             <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: C.feather }} />
-            {faceVisible ? 'Face visible' : 'Face hidden'} · {voiceMode === 'synthetic' ? `Synthetic voice (${synthVoice.label})` : 'Real voice'} ·
+            <span className="flex-1">
+              {faceVisible ? 'Face visible' : 'Face hidden'}, {voiceMode === 'synthetic' ? `synthetic voice (${synthVoice.label})` : 'real voice'}
+            </span>
             <button
               className="font-black uppercase"
               style={{ color: C.macaw }}
@@ -3497,7 +3713,7 @@ export default function App() {
             </button>
           </div>
           <button className="duo-btn duo-green w-full mt-3 py-3.5 text-[15px]" onClick={enterRoom}>
-            Enter the living room · {roomCount} here
+            Enter room
           </button>
         </div>
       </div>
@@ -3525,10 +3741,10 @@ export default function App() {
   /* ---- Matching -------------------------------------------------------------- */
   const MatchingScreen = () => {
     const steps = [
-      `${course.flag} ${course.name} speakers`,
+      `${course.name} speakers`,
       'Similar speaking level',
       'Verified adults (18+)',
-      voiceMode === 'synthetic' ? 'Avatar + synthetic voice on' : 'Avatar on · real voice'
+      voiceMode === 'synthetic' ? 'Avatar and synthetic voice on' : 'Avatar on, real voice'
     ];
     const matched = phase === 'matched';
     return (
@@ -3559,12 +3775,9 @@ export default function App() {
 
         {matched ? (
           <div className="text-center mt-10 rise-in">
-            <div className="text-[13px] font-black uppercase tracking-widest" style={{ color: C.mask }}>
-              It's a match
-            </div>
-            <h2 className="text-[28px] font-black mt-1">Say hi to {peer.name}!</h2>
+            <h2 className="text-[28px] font-black">Say hi to {peer.name}!</h2>
             <p className="text-[15px] font-bold mt-1" style={{ color: '#8FA3AD' }}>
-              {peer.country} · {peer.level}
+              {peer.level} from {peer.country}
             </p>
             <p className="text-[13px] font-bold mt-6 flex items-center justify-center gap-2" style={{ color: '#8FA3AD' }}>
               <span className="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: C.feather, borderTopColor: 'transparent' }} />
@@ -3616,7 +3829,7 @@ export default function App() {
         <div className="absolute inset-x-0 top-[96px] h-[400px] flex items-center justify-center pointer-events-none">
           <div className="w-full h-full">
             {isLily ? (
-              <LilyAvatarSVG isSpeaking={partnerSpeaking} isEyeRolling={partnerSpeaking} />
+              <LilyAvatarSVG isSpeaking={partnerSpeaking} />
             ) : (
               <PeerAvatarSVG preset={peer.preset} isSpeaking={partnerSpeaking} />
             )}
@@ -3645,7 +3858,14 @@ export default function App() {
                 )}
               </div>
               <div className="text-[12px] font-bold" style={{ color: C.wolf }}>
-                {isLily ? `${course.flag} ${course.name} · Duolingo Max` : `${peer.country} · Verified 18+`}
+                {isLily ? (
+                  <>
+                    <CourseFlag code={course.code} width={16} className="mr-1 -mt-0.5" />
+                    {course.name}
+                  </>
+                ) : (
+                  `${peer.country}, verified 18+`
+                )}
               </div>
             </div>
             {!isLily && (
@@ -3660,8 +3880,12 @@ export default function App() {
         {/* Bottom panel */}
         <div className="mt-auto relative z-10 bg-white rounded-t-[28px] pt-3 pb-8 px-4" style={{ boxShadow: '0 -6px 24px rgba(0,0,0,.08)' }}>
           {/* Self view — small, bottom-right corner, sits just above the panel */}
-          <div
-            className="absolute rounded-2xl overflow-hidden border-white shadow-lg"
+          <button
+            type="button"
+            disabled={isLily}
+            onClick={isLily ? undefined : toggleVoiceInCall}
+            aria-label={isLily ? undefined : voiceMode === 'synthetic' ? `Synthetic voice on. Switch to real voice` : 'Real voice on. Switch to synthetic voice'}
+            className="absolute rounded-2xl overflow-hidden border-white shadow-lg text-left p-0"
             style={{
               right: 16,
               bottom: 'calc(100% + 12px)',
@@ -3680,11 +3904,6 @@ export default function App() {
               ) : (
                 <PeerAvatarSVG preset={avatarPreset} isSpeaking={meSpeaking} />
               )}
-              {muted && (
-                <span className="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: C.cardinal }}>
-                  <MicOff className="w-3 h-3 text-white" strokeWidth={3} />
-                </span>
-              )}
             </div>
             <div className="bg-white px-1 py-0.5 flex items-center justify-center gap-1 font-black uppercase" style={{ color: C.wolf, fontSize: 9 }}>
               {!isLily && voiceMode === 'synthetic' ? (
@@ -3693,14 +3912,19 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <Mic className="w-3 h-3" /> {isLily ? 'You' : 'Real voice'}
+                  <Mic className="w-3 h-3" /> {isLily ? 'You' : 'Real'}
                 </>
               )}
+              {!isLily && <ArrowLeftRight className="w-3 h-3" style={{ color: C.macaw }} strokeWidth={3} />}
             </div>
-          </div>
+          </button>
 
           {/* Transcript */}
-          <div ref={transcriptRef} className="h-[150px] overflow-y-auto no-scrollbar space-y-2 pr-0.5">
+          <div
+            ref={transcriptRef}
+            className="h-[150px] overflow-y-auto no-scrollbar space-y-2 pr-0.5"
+            style={{ maskImage: 'linear-gradient(transparent, #000 20px)', WebkitMaskImage: 'linear-gradient(transparent, #000 20px)' }}
+          >
             {transcript.map((line) => {
               if (line.who === 'guard') {
                 return (
@@ -3780,75 +4004,67 @@ export default function App() {
             ))}
           </div>
 
-          {keyboardOpen && (
-            <form onSubmit={onTypedSubmit} className="flex gap-2 mt-3 rise-in">
-              <input
-                autoFocus
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={`Type in ${course.name}…`}
-                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border-2 text-[14px] font-bold outline-none"
-                style={{ borderColor: C.swan, background: C.polar, color: C.eel }}
-                onFocus={(e) => (e.target.style.borderColor = C.blueJay)}
-                onBlur={(e) => (e.target.style.borderColor = C.swan)}
-              />
-              <button type="submit" className="duo-btn duo-blue px-3.5 !rounded-xl flex items-center" aria-label="Send">
-                <Send className="w-5 h-5" />
-              </button>
-            </form>
-          )}
-
-          {/* Controls */}
-          <div className="flex items-center gap-2.5 mt-4">
-            <button
-              className={`duo-btn w-[52px] h-[52px] flex items-center justify-center ${muted ? 'duo-red' : 'duo-white'}`}
-              style={muted ? {} : { color: C.eel }}
-              onClick={() => {
-                playDuoSound('pop');
-                setMuted((m) => !m);
-              }}
-              aria-label={muted ? 'Unmute' : 'Mute'}
-            >
-              {muted ? <MicOff className="w-6 h-6" strokeWidth={2.5} /> : <Mic className="w-6 h-6" strokeWidth={2.5} />}
-            </button>
-            {!isLily && (
+          {/* Controls: one primary action (talk), one mode switch, one exit.
+              Speak is push-to-talk, so there's no separate mute. Typing swaps in
+              for the Speak button rather than stacking a second input above it. */}
+          <div className="flex items-start gap-3 mt-4">
+            <div className="flex flex-col items-center gap-1 shrink-0">
               <button
                 className="duo-btn duo-white w-[52px] h-[52px] flex items-center justify-center"
-                style={{
-                  color: voiceMode === 'synthetic' ? C.macaw : C.eel,
-                  background: voiceMode === 'synthetic' ? C.iguana : '#fff',
-                  borderColor: voiceMode === 'synthetic' ? C.blueJay : C.swan,
-                  boxShadow: `0 4px 0 ${voiceMode === 'synthetic' ? C.blueJay : C.swan}`
+                style={{ color: C.eel }}
+                onClick={() => {
+                  playDuoSound('pop');
+                  setKeyboardOpen((k) => !k);
                 }}
-                onClick={toggleVoiceInCall}
-                aria-label="Switch voice"
-                title={voiceMode === 'synthetic' ? 'Synthetic voice on — tap for real voice' : 'Real voice — tap for synthetic'}
+                aria-label={keyboardOpen ? 'Switch to speaking' : 'Switch to typing'}
               >
-                <AudioLines className="w-6 h-6" strokeWidth={2.5} />
+                {keyboardOpen ? <Mic className="w-6 h-6" strokeWidth={2.5} /> : <Keyboard className="w-6 h-6" strokeWidth={2.5} />}
+              </button>
+              <span className="text-[11px] font-black uppercase tracking-wide" style={{ color: C.wolf }}>
+                {keyboardOpen ? 'Speak' : 'Type'}
+              </span>
+            </div>
+
+            {keyboardOpen ? (
+              <form onSubmit={onTypedSubmit} className="flex-1 min-w-0 flex gap-2 rise-in">
+                <input
+                  autoFocus
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={`Type in ${course.name}…`}
+                  className="flex-1 min-w-0 h-[52px] px-3.5 rounded-2xl border-2 text-[15px] font-bold outline-none"
+                  style={{ borderColor: C.swan, background: C.polar, color: C.eel }}
+                  onFocus={(e) => (e.target.style.borderColor = C.blueJay)}
+                  onBlur={(e) => (e.target.style.borderColor = C.swan)}
+                />
+                <button
+                  type="submit"
+                  className={`duo-btn w-[52px] h-[52px] flex items-center justify-center shrink-0 ${input.trim() && !busy ? 'duo-green' : 'duo-disabled'}`}
+                  disabled={!input.trim() || busy}
+                  aria-label="Send"
+                >
+                  <Send className="w-5 h-5" strokeWidth={2.5} />
+                </button>
+              </form>
+            ) : (
+              <button
+                className={`duo-btn flex-1 min-w-0 h-[52px] text-[15px] flex items-center justify-center gap-2 ${busy || listening ? 'duo-disabled' : 'duo-green'}`}
+                disabled={busy || listening}
+                onClick={onSpeakPress}
+              >
+                <Mic className="w-5 h-5" strokeWidth={3} />
+                {listening ? 'Listening' : busy ? `${isLily ? 'Lily' : peer.name}'s turn` : 'Tap to speak'}
               </button>
             )}
-            <button
-              className={`duo-btn flex-1 h-[52px] text-[15px] flex items-center justify-center gap-2 ${busy || listening ? 'duo-disabled' : 'duo-green'}`}
-              disabled={busy || listening}
-              onClick={onSpeakPress}
-            >
-              <Mic className="w-5 h-5" strokeWidth={3} />
-              {listening ? 'Listening' : 'Speak'}
-            </button>
-            <button
-              className="duo-btn duo-white w-[52px] h-[52px] flex items-center justify-center"
-              style={{ color: keyboardOpen ? C.macaw : C.eel }}
-              onClick={() => {
-                playDuoSound('pop');
-                setKeyboardOpen((k) => !k);
-              }}
-              aria-label="Type instead"
-            >
-              <Keyboard className="w-6 h-6" strokeWidth={2.5} />
-            </button>
-            <button className="duo-btn duo-red w-[52px] h-[52px] flex items-center justify-center" onClick={hangUp} aria-label="End call">
-              <PhoneOff className="w-6 h-6" strokeWidth={2.5} />
-            </button>
+
+            <div className="flex flex-col items-center gap-1 shrink-0">
+              <button className="duo-btn duo-red w-[52px] h-[52px] flex items-center justify-center" onClick={hangUp} aria-label="End call">
+                <PhoneOff className="w-6 h-6" strokeWidth={2.5} />
+              </button>
+              <span className="text-[11px] font-black uppercase tracking-wide" style={{ color: C.cardinal }}>
+                End
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -3949,7 +4165,7 @@ export default function App() {
         </button>
       </div>
 
-      <h1 className="text-[30px] font-black leading-tight mt-4">Duolingo Connect</h1>
+      <h1 className="text-[30px] font-black leading-tight mt-4">Duo Talk</h1>
       <p className="text-[15px] font-bold mt-1.5 leading-snug" style={{ color: '#B9C7CE' }}>
         Real speaking practice, without the fear of talking to strangers.
       </p>
@@ -3970,7 +4186,7 @@ export default function App() {
         </div>
         <ol className="mt-2 space-y-2.5">
           {[
-            ['Tap Connect', 'Pick Lily (AI), a real learner, or a room.'],
+            ['Tap Duo Talk', 'Pick Lily (AI), a real learner, or a room.'],
             ['Your avatar speaks for you', 'Face hidden by default.'],
             ['Your voice, your call', 'Real or synthetic — switch anytime.']
           ].map(([t, s], i) => (
@@ -4004,7 +4220,7 @@ export default function App() {
                 style={{ background: courseIdx === i ? C.macaw : C.night, color: '#fff' }}
                 title={`${c.name} (${i + 1})`}
               >
-                {c.flag} {c.code}
+                <CourseFlag code={c.code} width={18} className="mr-1" />{c.code}
               </button>
             ))}
           </div>
@@ -4073,7 +4289,11 @@ export default function App() {
         >
           <div className="connect-screen relative w-full h-full rounded-[46px] overflow-hidden flex flex-col" style={{ clipPath: 'inset(0 round 46px)', isolation: 'isolate', background: phase === 'matching' || phase === 'matched' ? C.night : phase === 'ringing' ? '#2B1A4D' : '#fff' }}>
             {liveChat ? (
-              <iframe ref={liveFrame} className="h-full w-full border-0" src="/character-chat?connect" title="Live Character Chat" allow="microphone" />
+              <div className="duos-frame-wrap h-full w-full bg-white" style={{ paddingTop: 50 }}>
+                <div className="duos-statusbar">{StatusBar()}</div>
+                <iframe ref={liveFrame} className="h-full w-full border-0 block" src={liveSrc} title="Live Character Chat" allow="microphone" />
+                {sheet && IdentitySheet()}
+              </div>
             ) : <>
             {StatusBar()}
             {TopStats()}
