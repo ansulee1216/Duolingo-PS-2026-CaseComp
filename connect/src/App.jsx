@@ -10,6 +10,7 @@ import avatar5 from '../../public/avatars/avatar-5.webp';
 import avatar6 from '../../public/avatars/avatar-6.webp';
 import avatar7 from '../../public/avatars/avatar-7.webp';
 import avatar8 from '../../public/avatars/avatar-8.webp';
+import avatar9 from '../../public/avatars/avatar-9.webp';
 import {
   Mic,
   MicOff,
@@ -342,8 +343,8 @@ const LilyAvatarSVG = ({ isSpeaking = false, isCardIcon = false }) => (
 
 // Learner avatars: square portraits on flat backgrounds. AVATAR_BG is each
 // portrait's own background color, so frames of any shape blend into the art.
-const AVATAR_SRC = [avatar0, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7, avatar8];
-const AVATAR_BG = ['#FDF1B0', '#4B4B4B', '#EFE1FC', '#8B6AC7', '#C564A4', '#3660A8', '#FDF1B0', '#D2FBE8', '#E5E5E5'];
+const AVATAR_SRC = [avatar0, avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7, avatar8, avatar9];
+const AVATAR_BG = ['#FDF1B0', '#4B4B4B', '#EFE1FC', '#8B6AC7', '#C564A4', '#3660A8', '#FDF1B0', '#D2FBE8', '#E5E5E5', '#8B6AC7'];
 
 // crop zooms to the face for small round tokens; contain keeps the whole
 // portrait visible on wide stages (the matching background hides the edges).
@@ -808,7 +809,8 @@ const ROSTER = [
   { id: 'lin', name: 'Lin', preset: 3, ring: '#CE82FF', native: 'ZH', learning: { ES: 'beginner', EN: 'advanced' } },
   { id: 'amara', name: 'Amara', preset: 2, ring: '#FF9600', native: 'EN', learning: { ES: 'advanced', JA: 'beginner' } },
   { id: 'margot', name: 'Margot', preset: 6, ring: '#2B70C9', native: 'FR', learning: { ES: 'beginner', ZH: 'intermediate' } },
-  { id: 'priya', name: 'Priya', preset: 8, ring: '#1CB0F6', native: 'EN', learning: { JA: 'intermediate', ES: 'beginner', ZH: 'beginner' } }
+  { id: 'priya', name: 'Priya', preset: 8, ring: '#1CB0F6', native: 'EN', learning: { JA: 'intermediate', ES: 'beginner', ZH: 'beginner' } },
+  { id: 'jun', name: 'Jun', preset: 9, ring: '#FFC800', native: 'KO', learning: { ZH: 'advanced', ES: 'intermediate', JA: 'advanced' } }
 ];
 
 const ROOM_LINES = {

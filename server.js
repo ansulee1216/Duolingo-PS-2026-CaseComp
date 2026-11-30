@@ -67,6 +67,7 @@ const files = {
   '/avatars/avatar-6.webp': ['avatars/avatar-6.webp', 'image/webp'],
   '/avatars/avatar-7.webp': ['avatars/avatar-7.webp', 'image/webp'],
   '/avatars/avatar-8.webp': ['avatars/avatar-8.webp', 'image/webp'],
+  '/avatars/avatar-9.webp': ['avatars/avatar-9.webp', 'image/webp'],
 };
 const fonts = new Set(['/nunito-latin-700-normal.woff2', '/nunito-latin-900-normal.woff2']);
 const send = (client, type, data = {}) => {
@@ -165,7 +166,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method !== 'POST') return json(res, {}, 404);
     const data = await body(req);
-    if (path === '/join' && /^(Lily|Zari|avatar:[0-8])$/.test(data.character)) {
+    if (path === '/join' && /^(Lily|Zari|avatar:[0-9])$/.test(data.character)) {
       return json(res, { id: join(data.character).id });
     }
     const client = clients.get(data.id);
