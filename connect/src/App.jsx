@@ -30,7 +30,6 @@ import {
   Send,
   ChevronRight,
   EyeOff,
-  Eye,
   Play,
   X,
   Signal,
@@ -47,14 +46,13 @@ import {
   AudioLines,
   Star,
   BookOpen,
-  Video,
   ArrowLeftRight
 } from 'lucide-react';
 
 /* ==========================================================================
    DUO TALK — PROTOTYPE
    Tap Duo Talk → choose Lily (AI) or a real learner → your avatar speaks for
-   you. Face is hidden by default; real vs. synthetic voice is the user's call.
+   you. Avatars only, no camera; real vs. synthetic voice is the user's call.
    ========================================================================== */
 
 // --- Design tokens (Duolingo palette names) ---------------------------------
@@ -2273,7 +2271,6 @@ export default function App() {
 
   // Call identity (the privacy defaults)
   const [avatarPreset, setAvatarPreset] = useState(2);
-  const [faceVisible, setFaceVisible] = useState(false); // face hidden by default
   const [voiceMode, setVoiceMode] = useState('synthetic'); // 'synthetic' | 'real'
   const [synthVoiceId, setSynthVoiceId] = useState('warm');
   const [sheet, setSheet] = useState(null); // null | 'precall' | 'edit'
@@ -2909,10 +2906,10 @@ export default function App() {
           <div className="flex flex-wrap gap-1.5 mt-1">
             <span
               className="inline-flex items-center gap-1 text-[12px] font-extrabold px-2 py-0.5 rounded-lg"
-              style={{ background: faceVisible ? '#FFF0D9' : C.seaSponge, color: faceVisible ? '#CC7800' : C.featherDark }}
+              style={{ background: C.seaSponge, color: C.featherDark }}
             >
-              {faceVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              {faceVisible ? 'Face visible' : 'Face hidden'}
+              <EyeOff className="w-3.5 h-3.5" />
+              Avatar only
             </span>
             <span
               className="inline-flex items-center gap-1 text-[12px] font-extrabold px-2 py-0.5 rounded-lg"
@@ -3146,7 +3143,7 @@ export default function App() {
   const SafetyTab = () => {
     const items = [
       { icon: Users, bg: C.seaSponge, fg: C.featherDark, title: 'Age-verified matching', body: 'Adults, teens and kids are matched separately. Minors are never matched with adults.' },
-      { icon: EyeOff, bg: '#F3E5FF', fg: C.beetleDark, title: 'Face hidden by default', body: 'Your avatar talks for you. Your camera stays off unless you turn it on.' },
+      { icon: EyeOff, bg: '#F3E5FF', fg: C.beetleDark, title: 'Avatars only', body: 'Your avatar talks for you. Duo Talk never uses your camera.' },
       { icon: AudioLines, bg: C.iguana, fg: C.macawDark, title: 'Your voice, your choice', body: 'Use your real voice or a synthetic one. You can switch during a call.' },
       { icon: ShieldAlert, bg: '#FFE5E5', fg: C.cardinalDark, title: 'Personal info filter', body: 'Phone numbers, addresses and social handles are muted in real time before your partner hears them.' },
       { icon: Flag, bg: '#FFF4CC', fg: '#B38600', title: 'One-tap report & block', body: 'End the call and report in one step. Our safety team reviews every report.' }
@@ -3269,27 +3266,6 @@ export default function App() {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* Face toggle */}
-        <div className="flex items-center gap-3 mt-5 p-3 rounded-2xl border-2" style={{ borderColor: C.swan }}>
-          <IconTile icon={faceVisible ? Video : EyeOff} bg={faceVisible ? '#FFF0D9' : C.seaSponge} fg={faceVisible ? C.fox : C.featherDark} size={40} />
-          <div className="flex-1">
-            <div className="text-[15px] font-black" style={{ color: C.eel }}>
-              Show my face
-            </div>
-            <div className="text-[12px] font-bold leading-snug" style={{ color: faceVisible ? '#CC7800' : C.wolf }}>
-              {faceVisible ? 'Your partner will see your camera.' : 'Your avatar talks for you.'}
-            </div>
-          </div>
-          <Toggle
-            on={faceVisible}
-            label="Show my face"
-            onChange={(v) => {
-              playDuoSound('pop');
-              setFaceVisible(v);
-            }}
-          />
         </div>
 
         {/* Voice choice */}
@@ -3525,7 +3501,7 @@ export default function App() {
           <div className="flex items-center gap-2 mt-4 text-[12px] font-bold" style={{ color: C.wolf }}>
             <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: C.feather }} />
             <span className="flex-1">
-              {faceVisible ? 'Face visible' : 'Face hidden'}, {voiceMode === 'synthetic' ? `synthetic voice (${synthVoice.label})` : 'real voice'}
+              Avatar only, {voiceMode === 'synthetic' ? `synthetic voice (${synthVoice.label})` : 'real voice'}
             </span>
             <button
               className="font-black uppercase"
@@ -3718,18 +3694,11 @@ export default function App() {
               width: 76,
               borderWidth: 3,
               borderStyle: 'solid',
-              background: faceVisible ? '#2A3A42' : AVATAR_BG[avatarPreset]
+              background: AVATAR_BG[avatarPreset]
             }}
           >
             <div className="relative" style={{ height: 70 }}>
-              {faceVisible ? (
-                <div className="w-full h-full flex flex-col items-center justify-center text-white">
-                  <Video className="w-6 h-6" />
-                  <span className="font-black uppercase mt-1" style={{ fontSize: 9 }}>Camera on</span>
-                </div>
-              ) : (
-                <PeerAvatar preset={avatarPreset} isSpeaking={meSpeaking} />
-              )}
+              <PeerAvatar preset={avatarPreset} isSpeaking={meSpeaking} />
             </div>
             <div className="bg-white px-1 py-0.5 flex items-center justify-center gap-1 font-black uppercase" style={{ color: C.wolf, fontSize: 9 }}>
               {!isLily && voiceMode === 'synthetic' ? (
@@ -4013,7 +3982,7 @@ export default function App() {
         <ol className="mt-2 space-y-2.5">
           {[
             ['Tap Duo Talk', 'Pick Lily (AI), a real learner, or a room.'],
-            ['Your avatar speaks for you', 'Face hidden by default.'],
+            ['Your avatar speaks for you', 'No camera, ever.'],
             ['Your voice, your call', 'Real or synthetic — switch anytime.']
           ].map(([t, s], i) => (
             <li key={t} className="flex gap-3">
